@@ -75,8 +75,19 @@ Veritabanına (MySQL + Sequelize) geçiş sırasında yapılan değişiklikler, 
 - View dosyalarına dokunulmadı: Veri aynı şekilde (`{ id, baslik, slug, tarih, icerik, yazar }`) gönderiliyor.
 - Test: Listeleme, detay, olmayan duyuruda 404, aynı başlıkla ekleme (`sinaps-yayinda-2`), boş form uyarısı, düzenlemede slug yenilenmesi, silme.
 
+## 8. Galeri afişleri
+- `models/Afis.js` (`afisler`): baslik, tur (serbest metin), tarih, aciklama, dosya (resim adresi).
+- `iliskiler.js`: Kullanıcı → afiş, `onDelete: "SET NULL"` (ekleyen silinirse afiş kalır).
+  `as: "ekleyenKisi"`: Sayfaya gönderilen `ekleyen` (kişinin adı) alanıyla karışmasın diye bağlantıya ayrı bir ad verildi.
+- `seed.js`: Örnek 4 afiş (ekleyen adı → kullanıcı id'si).
+- `galeriController.js`: `/galeri` ve tür filtresi veritabanından. Türler hâlâ afişlerden otomatik çıkıyor (`helpers/afisTur.js` değişmedi).
+- `adminGaleriController.js`: Listeleme, ekleme, düzenleme, silme veritabanından.
+  - Ortak yardımcılar: `mevcutTurler()` (formdaki öneri listesi), `formBilgisi(req)` (form alanlarını okur ve temizler).
+  - Resim güvenliği: Kayıt başarısız olursa yeni yüklenen resim diskten siliniyor. Resim değiştirilirken eski resim, yeni kayıt **başarılı olduktan sonra** siliniyor. Silmede önce kayıt, sonra resim siliniyor.
+- Önceden panelden eklenen "deneme" afişi bellekte durduğu için kayboldu. Resim dosyası `public/uploads/galeri` klasöründe duruyor.
+- Test: Galeri ve tür filtresi, bilinmeyen türde tüm afişler, resimli ekleme, aynı türün farklı yazımla eklenmesi (tek düğme), resimsiz ekleme ve PDF uyarısı, resim değiştirme (eski resim siliniyor), resimsiz düzenleme (resim korunuyor), moderatörde Sil düğmesi yok ve silme isteği 403, admin silme.
+
 ---
 
 ## Hâlâ dummy'de olanlar
 - Notlar ve bekleyen notlar
-- Galeri afişleri

@@ -5,6 +5,7 @@ const PuanHareketi = require("./PuanHareketi");
 const Bolum = require("./Bolum");
 const Ders = require("./Ders");
 const Duyuru = require("./Duyuru");
+const Afis = require("./Afis");
 
 // Bir bölümün çok dersi olabilir, bir ders bir bölüme aittir
 Bolum.hasMany(Ders, { foreignKey: { name: "bolumId", allowNull: false }, onDelete: "CASCADE" });
@@ -24,6 +25,12 @@ Kullanici.belongsTo(Bolum, { foreignKey: "bolumId", constraints: false });
 // Yazan kullanıcı silinirse duyuru kalır, yazar alanı boşalır (SET NULL)
 Kullanici.hasMany(Duyuru, { foreignKey: { name: "kullaniciId", allowNull: true }, onDelete: "SET NULL" });
 Duyuru.belongsTo(Kullanici, { foreignKey: "kullaniciId" });
+
+// Bir kullanıcı çok afiş ekleyebilir
+// Ekleyen kullanıcı silinirse afiş kalır (SET NULL)
+// as: "ekleyenKisi" → afişin kendi "ekleyen" bilgisiyle karışmasın diye
+Kullanici.hasMany(Afis, { foreignKey: { name: "kullaniciId", allowNull: true }, onDelete: "SET NULL" });
+Afis.belongsTo(Kullanici, { as: "ekleyenKisi", foreignKey: "kullaniciId" });
 
 // Bir kullanıcının çok puan hareketi olabilir
 Kullanici.hasMany(PuanHareketi, { foreignKey: { name: "kullaniciId", allowNull: false }, onDelete: "CASCADE" });
@@ -47,4 +54,4 @@ Soru.belongsTo(Cevap, {
     constraints: false
 });
 
-module.exports = { Kullanici, Soru, Cevap, PuanHareketi, Bolum, Ders, Duyuru };
+module.exports = { Kullanici, Soru, Cevap, PuanHareketi, Bolum, Ders, Duyuru, Afis };
