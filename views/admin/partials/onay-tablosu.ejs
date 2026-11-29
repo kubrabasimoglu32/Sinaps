@@ -24,6 +24,9 @@
                         <td><%= n.ders.ad %></td>
                         <td><%= n.yukleyen %></td>
                         <td class="text-end text-nowrap">
+                            <% if (n.dosya) { %>
+                                <a href="/admin/notlar/<%= n.id %>/dosya" target="_blank" class="btn btn-sm btn-outline-secondary">İncele</a>
+                            <% } %>
                             <form action="/admin/notlar/<%= n.id %>/onayla" method="POST" class="d-inline">
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button type="submit" class="btn btn-sm btn-success">Onayla</button>

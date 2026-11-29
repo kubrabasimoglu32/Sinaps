@@ -1,5 +1,4 @@
-const { Kullanici, Cevap } = require("../models/iliskiler");
-const { notlar } = require("../data/dummy");
+const { Kullanici, Cevap, Not } = require("../models/iliskiler");
 const seviyeBul = require("../helpers/seviye");
 
 const GECERLI_ROLLER = ["ogrenci", "moderator", "admin"];
@@ -21,7 +20,10 @@ exports.liste = async (req, res, next) => {
     try {
         const kayitlar = await Kullanici.findAll({
             attributes: ["id", "ad", "email", "rol", "kurucu", "puan"],   // şifre hiç okunmuyor
-            include: [{ model: Cevap, attributes: ["id"] }],
+            include: [
+                { model: Cevap, attributes: ["id"] },
+                { model: Not, attributes: ["id"], where: { durum: "onaylandi" }, required: false }
+            ],
             order: [["puan", "DESC"]]
         });
 
@@ -33,7 +35,7 @@ exports.liste = async (req, res, next) => {
             kurucu: !!k.kurucu,
             puan: k.puan,
             seviye: seviyeBul(k.puan),
-            notSayisi: notlar.filter(n => n.yukleyen === k.ad).length,   // notlar henüz dummy'de
+            notSayisi: k.Nots.length,   // sadece yayındaki notlar
             cevapSayisi: k.Cevaps.length
         }));
 

@@ -11,7 +11,7 @@
         </nav>
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
             <h2 class="mb-0"><%= ders.ad %></h2>
-            <a href="/not-yukle" class="btn btn-turuncu"><i class="bi bi-upload"></i> Not yükle</a>
+            <a href="/not-yukle?ders=<%= ders.slug %>" class="btn btn-turuncu"><i class="bi bi-upload"></i> Not yükle</a>
         </div>
     </div>
 </section>
@@ -26,7 +26,7 @@
             <% if (notlar.length === 0) { %>
                 <div class="bos-durum">
                     <p class="soluk mb-3">Bu derse henüz not yüklenmemiş.</p>
-                    <a href="/not-yukle" class="btn btn-turuncu btn-sm">İlk notu sen yükle, puanı kap!</a>
+                    <a href="/not-yukle?ders=<%= ders.slug %>" class="btn btn-turuncu btn-sm">İlk notu sen yükle, puanı kap!</a>
                 </div>
             <% } else { %>
                 <% notlar.forEach(not => { %>

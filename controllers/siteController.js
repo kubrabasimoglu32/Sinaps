@@ -1,8 +1,15 @@
-const { notlar } = require("../data/dummy");
-const { Kullanici, Soru, Bolum, Ders, Duyuru } = require("../models/iliskiler");
+const { Kullanici, Soru, Bolum, Ders, Duyuru, Not } = require("../models/iliskiler");
+const { ONAYLI, notOzetleri } = require("../helpers/notListesi");
 const { Op } = require("sequelize");
 const { soruOzetleri } = require("../helpers/soruListesi");
 const seviyeBul = require("../helpers/seviye");
+const { hakDurumu, ucretsizMi } = require("../helpers/indirmeHakki");
+
+// Not sayfasındaki indirme mesajları (?durum=...)
+const INDIRME_MESAJLARI = {
+    hakYok:   { tur: "danger", metin: "İndirme hakkın bitti. Not yükleyip onaylatarak hak kazanabilirsin." },
+    dosyaYok: { tur: "danger", metin: "Bu notun dosyası bulunamadı." }
+};
 
 // ===================================================
 // YARDIMCI FONKSİYONLAR (her zaman en üstte dursun)
@@ -12,14 +19,16 @@ const seviyeBul = require("../helpers/seviye");
 const bolumleriGetir = () => Bolum.findAll({ order: [["id", "ASC"]], raw: true });
 const dersleriGetir = () => Ders.findAll({ order: [["id", "ASC"]], raw: true });
 
-// Verilen listeden id'si tutan dersi bulur
-const dersBul = (dersler, id) => dersler.find(d => d.id === id);
+// Yayındaki notların sadece ders numaraları (ders/bölüm başına not saymak için)
+const notDersleri = async () =>
+    (await Not.findAll({ where: ONAYLI, attributes: ["dersId"], raw: true })).map(n => n.dersId);
 
 // Bir bölümün ders ve not sayısını hesaplar
-const bolumOzeti = (bolum, dersler) => {
+//   notDersIdleri: yayındaki her notun ders numarası
+const bolumOzeti = (bolum, dersler, notDersIdleri) => {
     const bolumunDersleri = dersler.filter(d => d.bolumId === bolum.id);
     const dersIdleri = bolumunDersleri.map(d => d.id);
-    const notSayisi = notlar.filter(n => dersIdleri.includes(n.dersId)).length;
+    const notSayisi = notDersIdleri.filter(id => dersIdleri.includes(id)).length;
     return { ...bolum, dersSayisi: bolumunDersleri.length, notSayisi: notSayisi };
 };
 
@@ -54,7 +63,7 @@ exports.anasayfa = async (req, res, next) => {
     try {
         const bolumler = await bolumleriGetir();
         const dersler = await dersleriGetir();
-        const notListesi = notlar.map(not => ({ ...not, ders: dersBul(dersler, not.dersId) }));
+        const notIdleri = await notDersleri();
 
         // Liderler ve sorular artık veritabanından
         const liderler = await Kullanici.findAll({
@@ -65,8 +74,8 @@ exports.anasayfa = async (req, res, next) => {
 
         res.render("index", {
             title: "Ana Sayfa",
-            bolumler: bolumler.map(b => bolumOzeti(b, dersler)),
-            notlar: notListesi,
+            bolumler: bolumler.map(b => bolumOzeti(b, dersler, notIdleri)),
+            notlar: await notOzetleri(ONAYLI),          // yayındaki notlar, en yeni önce
             liderler: liderler,
             duyurular: await yeniDuyurular({}, 3),    // en yeni 3 duyuru
             sorular: await soruOzetleri({}, 5)        // en yeni 5 soru
@@ -81,9 +90,10 @@ exports.bolumler = async (req, res, next) => {
     try {
         const bolumler = await bolumleriGetir();
         const dersler = await dersleriGetir();
+        const notIdleri = await notDersleri();
         res.render("bolumler", {
             title: "Bölümler",
-            bolumler: bolumler.map(b => bolumOzeti(b, dersler))
+            bolumler: bolumler.map(b => bolumOzeti(b, dersler, notIdleri))
         });
     } catch (err) {
         next(err);
@@ -99,11 +109,12 @@ exports.bolumDetay = async (req, res, next) => {
 
         // Her sorunun sadece ders numarasını al, derslere göre say
         const soruDersleri = (await Soru.findAll({ attributes: ["dersId"] })).map(s => s.dersId);
+        const notIdleri = await notDersleri();
 
         const dersListesi = dersler
             .map(ders => ({
                 ...ders,
-                notSayisi: notlar.filter(n => n.dersId === ders.id).length,
+                notSayisi: notIdleri.filter(id => id === ders.id).length,
                 soruSayisi: soruDersleri.filter(id => id === ders.id).length
             }));
 
@@ -123,7 +134,7 @@ exports.dersDetay = async (req, res, next) => {
             title: ders.ad,
             ders: ders,
             bolum: await Bolum.findByPk(ders.bolumId, { raw: true }),
-            notlar: notlar.filter(n => n.dersId === ders.id),
+            notlar: await notOzetleri({ ...ONAYLI, dersId: ders.id }),
             sorular: await soruOzetleri({ dersId: ders.id })
         });
     } catch (err) {
@@ -134,7 +145,8 @@ exports.dersDetay = async (req, res, next) => {
 // ===== NOT DETAY: /not/:slug =====
 exports.notDetay = async (req, res, next) => {
     try {
-        const not = notlar.find(n => n.slug === req.params.slug);
+        // Sadece onaylanmış notlar: beklemedeki not, adresi bilinse bile açılmaz
+        const [not] = await notOzetleri({ ...ONAYLI, slug: req.params.slug }, 1);
         if (!not) return bulunamadi(res);
 
         // Breadcrumb için ders ve bölüm
@@ -148,10 +160,18 @@ exports.notDetay = async (req, res, next) => {
             : { ad: not.yukleyen, puan: 0, seviye: "" };
 
         // Aynı dersin diğer notları (bu not hariç)
-        const digerNotlar = notlar.filter(n => n.dersId === not.dersId && n.id !== not.id);
+        const digerNotlar = await notOzetleri({ ...ONAYLI, dersId: not.dersId, id: { [Op.ne]: not.id } });
 
-        // GEÇİCİ: İndirme hakkı sistemi gelince gerçek değer hesaplanacak
-        const hak = { kalan: 3, toplam: 5 };
+        // İndirme hakkı: giriş yapmamışsa sadece "giriş yap" gösterilir
+        const kullanici = req.session.kullanici;
+        let hak = { girisli: false };
+        if (kullanici) {
+            hak = {
+                girisli: true,
+                ...(await hakDurumu(kullanici)),
+                ucretsiz: await ucretsizMi(kullanici, not)   // kendi notu / daha önce indirmiş / admin
+            };
+        }
 
         res.render("not", {
             title: not.baslik,
@@ -160,7 +180,8 @@ exports.notDetay = async (req, res, next) => {
             bolum: bolum,
             yukleyen: yukleyen,
             digerNotlar: digerNotlar,
-            hak: hak
+            hak: hak,
+            mesaj: INDIRME_MESAJLARI[req.query.durum] || null
         });
     } catch (err) {
         next(err);

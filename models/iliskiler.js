@@ -6,6 +6,8 @@ const Bolum = require("./Bolum");
 const Ders = require("./Ders");
 const Duyuru = require("./Duyuru");
 const Afis = require("./Afis");
+const Not = require("./Not");
+const Indirme = require("./Indirme");
 
 // Bir bölümün çok dersi olabilir, bir ders bir bölüme aittir
 Bolum.hasMany(Ders, { foreignKey: { name: "bolumId", allowNull: false }, onDelete: "CASCADE" });
@@ -32,6 +34,21 @@ Duyuru.belongsTo(Kullanici, { foreignKey: "kullaniciId" });
 Kullanici.hasMany(Afis, { foreignKey: { name: "kullaniciId", allowNull: true }, onDelete: "SET NULL" });
 Afis.belongsTo(Kullanici, { as: "ekleyenKisi", foreignKey: "kullaniciId" });
 
+// Notlar: bir kullanıcı çok not yükleyebilir (kullanıcı silinirse notları da silinir),
+// bir dersin çok notu olabilir
+// as: "yukleyenKisi" ve "ders" → sayfaya giden "yukleyen" alanıyla karışmasın, "Ders" adı "Der" olmasın
+Kullanici.hasMany(Not, { foreignKey: { name: "kullaniciId", allowNull: false }, onDelete: "CASCADE" });
+Not.belongsTo(Kullanici, { as: "yukleyenKisi", foreignKey: "kullaniciId" });
+
+Ders.hasMany(Not, { foreignKey: { name: "dersId", allowNull: false }, onDelete: "CASCADE" });
+Not.belongsTo(Ders, { as: "ders", foreignKey: "dersId" });
+
+// İndirme kayıtları: kullanıcı ya da not silinirse kayıtları da silinir
+Kullanici.hasMany(Indirme, { foreignKey: { name: "kullaniciId", allowNull: false }, onDelete: "CASCADE" });
+Indirme.belongsTo(Kullanici, { foreignKey: "kullaniciId" });
+Not.hasMany(Indirme, { foreignKey: { name: "notId", allowNull: false }, onDelete: "CASCADE" });
+Indirme.belongsTo(Not, { foreignKey: "notId" });
+
 // Bir kullanıcının çok puan hareketi olabilir
 Kullanici.hasMany(PuanHareketi, { foreignKey: { name: "kullaniciId", allowNull: false }, onDelete: "CASCADE" });
 PuanHareketi.belongsTo(Kullanici, { foreignKey: "kullaniciId" });
@@ -54,4 +71,4 @@ Soru.belongsTo(Cevap, {
     constraints: false
 });
 
-module.exports = { Kullanici, Soru, Cevap, PuanHareketi, Bolum, Ders, Duyuru, Afis };
+module.exports = { Kullanici, Soru, Cevap, PuanHareketi, Bolum, Ders, Duyuru, Afis, Not, Indirme };

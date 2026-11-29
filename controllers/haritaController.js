@@ -1,5 +1,7 @@
-const { notlar } = require("../data/dummy");
-const { Soru, Bolum, Ders, Duyuru } = require("../models/iliskiler");
+const { Soru, Bolum, Ders, Duyuru, Not } = require("../models/iliskiler");
+
+// Site haritasında sadece yayındaki notlar
+const yayindakiNotlar = (alanlar) => Not.findAll({ where: { durum: "onaylandi" }, attributes: alanlar, raw: true });
 
 // Sabit sayfalar (xml: false olanlar arama motorlarına bildirilmez)
 // Galeri modülü eklenince buraya da eklenecek
@@ -21,6 +23,7 @@ exports.sayfa = async (req, res, next) => {
     try {
     const bolumler = await Bolum.findAll({ order: [["id", "ASC"]], raw: true });
     const dersler = await Ders.findAll({ order: [["id", "ASC"]], raw: true });
+    const notlar = await yayindakiNotlar(["slug", "baslik", "dersId"]);
 
     // Bölüm → ders → not ağacı
     const agac = bolumler.map(bolum => ({
@@ -50,6 +53,7 @@ exports.xml = async (req, res, next) => {
     const bolumler = await Bolum.findAll({ attributes: ["slug"], raw: true });
     const dersler = await Ders.findAll({ attributes: ["slug"], raw: true });
     const duyurular = await Duyuru.findAll({ attributes: ["slug", "tarih"], raw: true });
+    const notlar = await yayindakiNotlar(["slug", "tarih"]);
 
     // Sitedeki bütün herkese açık adresler
     const adresler = [

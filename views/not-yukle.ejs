@@ -1,0 +1,94 @@
+<%- include("partials/head") %>
+<%- include("partials/navbar") %>
+
+<section class="sayfa-baslik">
+    <div class="container">
+        <nav class="breadcrumb"><a href="/">Ana Sayfa</a>&nbsp;›&nbsp;Not yükle</nav>
+        <h2 class="mb-0">Not yükle</h2>
+    </div>
+</section>
+
+<main class="container py-5">
+    <div class="row g-4">
+        <div class="col-lg-8">
+            <div class="sinaps-kart p-4">
+                <% if (basari) { %>
+                    <div class="alert alert-success py-2">
+                        Notun gönderildi. Moderatör onayladığında yayına girecek.
+                        Durumunu <a href="/profil">profilinden</a> takip edebilirsin.
+                    </div>
+                <% } %>
+                <% if (hata) { %>
+                    <div class="alert alert-danger py-2"><%= hata %></div>
+                <% } %>
+
+                <!-- Dosya formu: enctype şart; CSRF token'ı adreste (multipart formda gövde CSRF'ten sonra okunuyor) -->
+                <form action="/not-yukle?_csrf=<%= csrfToken %>" method="POST" enctype="multipart/form-data">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-7">
+                            <label class="form-label">Ders</label>
+                            <select name="ders" class="form-select" required>
+                                <option value="">Ders seç</option>
+                                <% dersler.forEach(d => { %>
+                                    <option value="<%= d.slug %>" <%= eski.dersSlug === d.slug ? "selected" : "" %>><%= d.ad %></option>
+                                <% }) %>
+                            </select>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label">Tür</label>
+                            <select name="tur" class="form-select" required>
+                                <% turler.forEach(t => { %>
+                                    <option value="<%= t %>" <%= eski.tur === t ? "selected" : "" %>><%= t %></option>
+                                <% }) %>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Başlık</label>
+                        <input type="text" name="baslik" class="form-control" maxlength="150"
+                               placeholder="Vize özeti" value="<%= eski.baslik || '' %>" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Açıklama <span class="soluk">(isteğe bağlı)</span></label>
+                        <textarea name="aciklama" class="form-control" rows="3"
+                                  placeholder="Hangi konuları kapsıyor?"><%= eski.aciklama || '' %></textarea>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="form-label">Dosya</label>
+                        <input type="file" name="dosya" class="form-control" multiple
+                               accept="application/pdf,image/jpeg,image/png" required>
+                        <div class="form-text">
+                            Tek bir PDF (en fazla 10 MB) ya da en fazla 10 fotoğraf (JPG/PNG, her biri en fazla 5 MB).
+                            Fotoğraflar tek bir PDF'te birleştirilir.
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-turuncu"><i class="bi bi-upload"></i> Onaya gönder</button>
+                </form>
+            </div>
+        </div>
+
+        <div class="col-lg-4">
+            <div class="sinaps-kart turuncu-serit mb-3">
+                <h6>Notun onaylanınca</h6>
+                <ul class="soluk ps-3 mb-0">
+                    <li><strong>+20 puan</strong> kazanırsın</li>
+                    <li><strong>+3 indirme hakkı</strong> kazanırsın</li>
+                    <li>Herkes notunu görebilir ve indirebilir</li>
+                </ul>
+            </div>
+            <div class="sinaps-kart">
+                <h6>Dikkat</h6>
+                <ul class="soluk ps-3 mb-0">
+                    <li>Okunaklı ve derse uygun not yükle</li>
+                    <li>Reddedilen notlar için −5 puan</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</main>
+
+<%- include("partials/footer") %>

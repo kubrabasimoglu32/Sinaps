@@ -1,16 +1,20 @@
-const { notlar, bekleyenNotlar } = require("../data/dummy");
-const { Ders, Duyuru, Kullanici } = require("../models/iliskiler");
+const { Duyuru, Kullanici, Not } = require("../models/iliskiler");
 const { Op } = require("sequelize");
 const slugUret = require("../helpers/slug");
 const { istatistikGetir } = require("../middleware/sayac");
 const { puanVer } = require("../helpers/puan");
+const { notOzetleri } = require("../helpers/notListesi");
+const { notDosyasiSil } = require("../helpers/notDosyasi");
 
 // ===== YARDIMCILAR =====
-// Bekleyen notlara ders bilgisini ekler (dersler veritabanından)
-const bekleyenListesi = async () => {
-    const dersler = await Ders.findAll({ raw: true });
-    return bekleyenNotlar.map(n => ({ ...n, ders: dersler.find(d => d.id === n.dersId) }));
-};
+// Onay bekleyen notlar, ders ve yükleyen bilgisiyle (eskiden yeniye: ilk gelen ilk incelensin)
+const bekleyenListesi = async () => (await notOzetleri({ durum: "beklemede" })).reverse();
+
+// Bekleyen notu yükleyen kişiyle birlikte bulur
+const bekleyenNotBul = (id) => Not.findOne({
+    where: { id: id, durum: "beklemede" },
+    include: [{ model: Kullanici, as: "yukleyenKisi", attributes: ["ad"] }]
+});
 
 // İşlemden sonra kullanıcıyı geldiği sayfaya geri gönderir
 const geriDon = (req, res) => res.redirect(req.get("Referer") || "/admin/notlar");
@@ -44,17 +48,17 @@ exports.notOnaylari = async (req, res, next) => {
 };
 
 // ===== NOTU ONAYLA: POST /admin/notlar/:id/onayla =====
-// ===== NOTU ONAYLA: POST /admin/notlar/:id/onayla =====
+// Not başka bir listeye taşınmaz, sadece durumu "onaylandi" olur
 exports.notOnayla = async (req, res, next) => {
     try {
-        const id = Number(req.params.id);
-        const sira = bekleyenNotlar.findIndex(n => n.id === id);
-        if (sira === -1) return geriDon(req, res);
+        const not = await bekleyenNotBul(Number(req.params.id));
+        if (!not) return geriDon(req, res);
 
-        const [not] = bekleyenNotlar.splice(sira, 1);
-        notlar.push(not);
+        not.durum = "onaylandi";
+        await not.save();
 
-        await puanVer(not.yukleyen, 20, `Notun onaylandı: ${not.baslik}`);
+        // Ödül: yükleyene +20 puan
+        if (not.yukleyenKisi) await puanVer(not.yukleyenKisi.ad, 20, `Notun onaylandı: ${not.baslik}`);
         geriDon(req, res);
     } catch (err) {
         next(err);
@@ -64,18 +68,23 @@ exports.notOnayla = async (req, res, next) => {
 // ===== NOTU REDDET: POST /admin/notlar/:id/reddet =====
 exports.notReddet = async (req, res, next) => {
     try {
-        const id = Number(req.params.id);
-        const sira = bekleyenNotlar.findIndex(n => n.id === id);
-        if (sira === -1) return geriDon(req, res);
+        const not = await bekleyenNotBul(Number(req.params.id));
+        if (!not) return geriDon(req, res);
 
-        const [not] = bekleyenNotlar.splice(sira, 1);
+        const yukleyenAd = not.yukleyenKisi ? not.yukleyenKisi.ad : null;
+        const baslik = not.baslik;
+        const dosya = not.dosya;
+        await not.destroy();
+        await notDosyasiSil(dosya);   // reddedilen notun dosyası diskte boşuna kalmasın
 
-        await puanVer(not.yukleyen, -5, `Notun reddedildi: ${not.baslik}`);
+        // Ceza: yükleyenden -5 puan (puan sıfırın altına düşmez)
+        if (yukleyenAd) await puanVer(yukleyenAd, -5, `Notun reddedildi: ${baslik}`);
         geriDon(req, res);
     } catch (err) {
         next(err);
     }
 };
+
 // ===== DUYURU YARDIMCILARI =====
 // Formu hata mesajıyla yeniden gösterir (ekleme ve düzenleme için ortak)
 const duyuruFormu = (res, duyuru, hata, eski) => res.render("admin/duyuru-form", {

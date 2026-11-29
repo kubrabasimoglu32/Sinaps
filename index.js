@@ -47,11 +47,13 @@ const authRouter = require("./routes/auth");
 const soruRouter = require("./routes/soru");
 const profilRouter = require("./routes/profil");
 const adminRouter = require("./routes/admin");
+const notRouter = require("./routes/not");
 
 app.use("/", siteRouter);
 app.use("/", authRouter);
 app.use("/", soruRouter);
 app.use("/", profilRouter);
+app.use("/", notRouter);
 app.use("/admin", adminRouter);
 
 // ===== 7. 404 =====

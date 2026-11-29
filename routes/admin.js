@@ -6,17 +6,22 @@ const { resimYukleyici } = require("../middleware/yukleme");
 const galeriAdmin = require("../controllers/adminGaleriController");
 
 const { rolGerekli } = require("../middleware/yetki");
-const { bekleyenNotlar } = require("../data/dummy");
+const { Not } = require("../models/iliskiler");
 const adminController = require("../controllers/adminController");
+const notController = require("../controllers/notController");
 
 
 // 1) Bu router'daki her sayfa için: sadece admin ve moderatör
 router.use(rolGerekli("admin", "moderator"));
 
 // 2) Menüdeki turuncu sayaç için bekleyen not sayısını her admin sayfasına gönder
-router.use((req, res, next) => {
-    res.locals.bekleyenSayisi = bekleyenNotlar.length;
-    next();
+router.use(async (req, res, next) => {
+    try {
+        res.locals.bekleyenSayisi = await Not.count({ where: { durum: "beklemede" } });
+        next();
+    } catch (err) {
+        next(err);
+    }
 });
 
 // 3) Sayfalar
@@ -24,6 +29,7 @@ router.get("/", adminController.genelBakis);
 router.get("/notlar", adminController.notOnaylari);
 router.post("/notlar/:id/onayla", adminController.notOnayla);
 router.post("/notlar/:id/reddet", adminController.notReddet);
+router.get("/notlar/:id/dosya", notController.dosyaIncele);   // onaylamadan önce dosyayı açıp bakmak için
 router.get("/galeri", galeriAdmin.liste);
 router.get("/galeri/ekle", galeriAdmin.yeniFormu);
 router.post("/galeri/ekle", resimYukleyici("galeri", "afis"), galeriAdmin.ekle);

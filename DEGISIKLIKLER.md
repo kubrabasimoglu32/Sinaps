@@ -87,7 +87,80 @@ Veritabanına (MySQL + Sequelize) geçiş sırasında yapılan değişiklikler, 
 - Önceden panelden eklenen "deneme" afişi bellekte durduğu için kayboldu. Resim dosyası `public/uploads/galeri` klasöründe duruyor.
 - Test: Galeri ve tür filtresi, bilinmeyen türde tüm afişler, resimli ekleme, aynı türün farklı yazımla eklenmesi (tek düğme), resimsiz ekleme ve PDF uyarısı, resim değiştirme (eski resim siliniyor), resimsiz düzenleme (resim korunuyor), moderatörde Sil düğmesi yok ve silme isteği 403, admin silme.
 
+## 9. Notlar
+- `models/Not.js` (`notlar`): baslik, slug (`unique`), aciklama, tur, dosyaTuru, sayfaSayisi, tarih, indirme, begeni, **durum**, dosya.
+  - Yayındaki ve onay bekleyen notlar artık **tek tabloda**. Farkı `durum` alanı gösteriyor: `ENUM("beklemede", "onaylandi")`, varsayılan `"beklemede"`.
+  - Onaylanınca not başka listeye taşınmıyor, sadece `durum` değişiyor.
+  - `dosya` alanı şimdiden eklendi (not yükleme özelliğinde dolacak), böylece tabloyu sonra değiştirmek gerekmeyecek.
+- `iliskiler.js`: Kullanıcı → not ve ders → not (`CASCADE`).
+  `as: "yukleyenKisi"` (sayfaya giden `yukleyen` adıyla karışmasın), `as: "ders"` ("Ders" → "Der" sorunu).
+- Yeni `helpers/notListesi.js`:
+  - `ONAYLI = { durum: "onaylandi" }`: Herkese açık sayfalarda her zaman bu koşul kullanılıyor.
+  - `notOzetleri(kosul, limit)`: Notları yükleyen adı ve ders bilgisiyle birlikte veriyor (6 controller aynı fonksiyonu kullanıyor).
+- `seed.js`: 3 onaylı ve 2 bekleyen örnek not.
+- `adminController.js`:
+  - Panel ve "Not onayları" bekleyen notları veritabanından, ilk gelen ilk sırada gösteriyor.
+  - Onayla: `durum = "onaylandi"`, yükleyene +20 puan. Reddet: not siliniyor, yükleyenden -5 puan.
+  - Sadece `durum: "beklemede"` olan not onaylanıp reddedilebiliyor. Zaten onaylı bir not için istek gelirse hiçbir şey olmuyor (aynı not için iki kez puan verilemez).
+- `routes/admin.js`: Menüdeki turuncu bekleyen not sayacı `Not.count({ where: { durum: "beklemede" } })`.
+- `siteController.js`: Ana sayfa, bölüm, ders ve not detay sayfaları. Bölüm ve ders not sayıları sadece yayındaki notlardan.
+  - **Güvenlik:** Beklemedeki bir not, adresi bilinse bile açılmıyor (404).
+- `profilController.js`: Kişinin yayındaki notları ve toplam indirme sayısı. Onay bekleyen notları sadece kendisi görüyor.
+- `kullaniciController.js`: Admin > Kullanıcılar'daki not sayısı (sadece yayındaki notlar).
+- `haritaController.js`: Site haritası ve `sitemap.xml`'de sadece yayındaki notlar.
+- `soruController.js`: Soru sayfasındaki "bu dersin not sayısı".
+- Artık `data/dummy.js`'i sadece `seed.js` kullanıyor (ilk kurulumda örnek veri eklemek için).
+- Test: Bütün sayfalar, beklemedeki notun ana sayfada, ders sayfasında ve sitemap'te görünmemesi, adresiyle açılınca 404 vermesi, profilde sadece sahibine görünmesi, menü sayacı, onaylama (+20 ve puan geçmişi), reddetme (-5), zaten onaylı notu tekrar onaylama.
+
+## 10. Not yükleme ve indirme hakkı
+Yeni paket: **`pdf-lib`** (PDF'in sayfa sayısını okumak, fotoğrafları PDF'e çevirmek; saf JavaScript).
+
+### Yükleme
+- `routes/not.js`, `controllers/notController.js`, `views/not-yukle.ejs` (yeni).
+  - `GET/POST /not-yukle`: Sadece giriş yapmış kullanıcı. `girisGerekli` dosya alma middleware'inden **önce**: giriş yapmamış biri sunucuya dosya bile gönderemiyor.
+  - Not `"beklemede"` olarak kaydediliyor. Ders sayfasından gelindiyse ders seçili geliyor (`?ders=...`).
+  - Tür sadece listeden: Ders notu, Özet, Çıkmış sorular, Ödev çözümü.
+  - Multipart form olduğu için CSRF token'ı adreste (`?_csrf=...`), profil fotoğrafındaki gibi.
+- `middleware/notYukleme.js` (yeni): Multer. Dosyalar önce `uploads/gecici` klasörüne. Dosya başına 10 MB, en fazla 10 dosya.
+- `helpers/notDosyasi.js` (yeni):
+  - **Gerçek tür kontrolü:** Dosyanın ilk baytlarına ("imza", magic number) bakılıyor: PDF `%PDF`, JPG `FF D8 FF`, PNG `89 50 4E 47...`. Adı `.pdf` olup içi başka bir şey olan dosya reddediliyor.
+  - **Tek PDF:** `pdf-lib` ile açılıyor (bozuksa reddediliyor), sayfa sayısı dosyadan okunuyor.
+  - **1-10 fotoğraf (her biri en fazla 5 MB):** Her fotoğraf oranı bozulmadan bir A4 sayfaya sığdırılıp tek PDF'te birleştiriliyor.
+  - PDF ve fotoğraf birlikte seçilemez.
+  - Kalıcı dosyalar `uploads/notlar` içinde (**`public` dışında**, doğrudan adresi yok). Dosya adı zaman + rastgele sayı.
+  - Geçici dosyalar işlem başarılı da olsa başarısız da olsa siliniyor (`finally`). Veritabanı kaydı başarısız olursa üretilen PDF de siliniyor.
+  - `path.basename`: Veritabanındaki ad bozuk olsa bile klasör dışına çıkılamıyor.
+- `.gitignore`: `uploads/` (öğrenci dosyaları GitHub'a gitmiyor).
+
+### İnceleme (admin/moderatör)
+- `GET /admin/notlar/:id/dosya`: Dosya tarayıcıda açılıyor (`Content-Disposition: inline`). Hak harcamıyor, sayaç artmıyor.
+- `onay-tablosu.ejs`: Dosyası olan bekleyen notlarda **İncele** düğmesi.
+- `adminController.js`: Reddedilen notun dosyası diskten de siliniyor.
+
+### İndirme ve hak sistemi
+- `models/Indirme.js` (yeni, `indirmeler`): Kim hangi notu indirdi, `ucretli` (hak harcadı mı). Kişi + not için **unique** indeks.
+- `helpers/indirmeHakki.js` (yeni): Kurallar ve hesap.
+  - Başlangıç 5 hak, onaylanan her not için +3.
+  - **Hak bir sütunda tutulmuyor, hesaplanıyor:** `kalan = 5 + 3 × onaylı not − ücretli indirme`. Kullanıcılar tablosuna sütun eklemek gerekmedi (sync mevcut tabloyu değiştirmiyor), sayı da hiçbir zaman bozulamıyor.
+  - Hak harcamayanlar: admin/moderatör (sınırsız), kendi notu, daha önce indirdiği not.
+- `notController.indir` — `POST /not/:slug/indir`:
+  - Sadece onaylı not. Hak yoksa not sayfasına `?durum=hakYok` ile dönüyor.
+  - İlk indirmede kayıt oluşuyor (`findOrCreate`) ve notun indirme sayısı 1 artıyor. Aynı kişi tekrar indirince ne hak gidiyor ne sayı artıyor.
+  - **Neden POST?** Hak harcayan bir işlem. GET olsaydı başka bir site `<img src=".../indir">` ile ziyaretçinin hakkını harcatabilirdi. POST + CSRF bunu engelliyor.
+  - `GET /not/:slug/indir`: Giriş yapmamış kişiyi girişe, girişten sonra not sayfasına geri götürüyor.
+- `siteController.notDetay`: Gerçek hak bilgisi ve mesaj (`?durum=hakYok|dosyaYok`).
+- `views/not.ejs`: Ziyaretçiye "Giriş yap ve indir", admin/moderatöre "Sınırsız", diğerlerine kalan/toplam hak. İndir düğmesi POST formu. Altında "1 hak harcar" ya da "hakkını harcamaz" yazıyor. Dosyası olmayan örnek notlarda "Bu örnek notun dosyası yok".
+- `views/ders.ejs`: "Not yükle" düğmeleri o dersi seçili getiriyor.
+- `index.js`: `routes/not.js` eklendi.
+
+### Test edilenler
+Ziyaretçi yükleme sayfasına giremiyor, CSRF'siz dosya gönderemiyor. PDF (sayfa sayısı doğru), 3 fotoğraf → 3 sayfalık PDF. Reddedilenler: içi PDF olmayan `.pdf`, PDF + fotoğraf, 6 MB fotoğraf, txt, 11 fotoğraf, dosyasız form, listede olmayan tür. Geçici klasör her seferinde boşalıyor. İnceleme sadece admin/moderatöre açık. Onaysız not indirilemiyor. Hak: 5 → indirince 4, aynı notu tekrar indirmek hak harcamıyor, 5 farklı not sonrası "hakkın bitti", daha önce indirilen not yine indirilebiliyor, kendi notu ücretsiz, admin sınırsız, onaylanan not başına +3. İndirme sayısı kişi başına bir kez artıyor. CSRF'siz indirme isteği 403. Reddedilen notun dosyası siliniyor.
+
 ---
 
-## Hâlâ dummy'de olanlar
-- Notlar ve bekleyen notlar
+## Henüz yapılmayanlar
+- `data/dummy.js`'in kaldırılması (seed verisi başka bir yere taşınmalı).
+- Arama (`/ara`), admin "Bölüm ve dersler" sayfası.
+- Notun ilk sayfasının önizlemesi (şu an not sayfasında sadece görsel bir yer tutucu var).
+- Navbar'da "Not yükle" bağlantısı (şu an ders ve not sayfalarından ulaşılıyor).
+- Deploy (Render + MySQL uyumlu bulut veritabanı; resimler ve not dosyaları için bulut depolama).

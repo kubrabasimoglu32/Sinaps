@@ -1,5 +1,5 @@
-const { Kullanici, Soru, Cevap, Bolum, Ders, Duyuru, Afis } = require("./iliskiler");
-const { kullanicilar, sorular, cevaplar, bolumler, dersler, duyurular, afisler } = require("../data/dummy");
+const { Kullanici, Soru, Cevap, Bolum, Ders, Duyuru, Afis, Not } = require("./iliskiler");
+const { kullanicilar, sorular, cevaplar, bolumler, dersler, duyurular, afisler, notlar, bekleyenNotlar } = require("../data/dummy");
 
 // Bölümler ve dersler (diğer her şey bunlara bağlı olduğu için ilk sırada)
 const bolumVeDersleriEkle = async () => {
@@ -103,12 +103,43 @@ const afisleriEkle = async () => {
     console.log("Örnek afişler eklendi.");
 };
 
+// Notlar: yayındakiler "onaylandi", bekleyenler "beklemede" (yükleyen adı → kullanıcı id'si)
+const notlariEkle = async () => {
+    if ((await Not.count()) > 0) return;
+
+    const idler = {};
+    (await Kullanici.findAll()).forEach((k) => { idler[k.ad] = k.id; });
+
+    const kayit = (n, durum) => ({
+        id: n.id,
+        dersId: n.dersId,
+        baslik: n.baslik,
+        slug: n.slug,
+        aciklama: n.aciklama,
+        tur: n.tur,
+        dosyaTuru: n.dosyaTuru,
+        sayfaSayisi: n.sayfaSayisi,
+        tarih: n.tarih,
+        indirme: n.indirme,
+        begeni: n.begeni,
+        durum: durum,
+        kullaniciId: idler[n.yukleyen]
+    });
+
+    await Not.bulkCreate([
+        ...notlar.map(n => kayit(n, "onaylandi")),
+        ...bekleyenNotlar.map(n => kayit(n, "beklemede"))
+    ]);
+    console.log("Örnek notlar eklendi.");
+};
+
 const baslangicVerisiEkle = async () => {
     await bolumVeDersleriEkle();
     await kullanicilariEkle();
     await sorulariEkle();
     await duyurulariEkle();
     await afisleriEkle();
+    await notlariEkle();
 };
 
 module.exports = baslangicVerisiEkle;

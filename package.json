@@ -19,6 +19,7 @@
     "express-session": "^1.19.0",
     "multer": "^2.5.0",
     "mysql2": "^3.24.6",
+    "pdf-lib": "^1.17.1",
     "sequelize": "^6.37.8",
     "slugify": "^1.6.9"
   },

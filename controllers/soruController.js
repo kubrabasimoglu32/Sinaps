@@ -1,5 +1,4 @@
-const { Soru, Cevap, Kullanici, Ders } = require("../models/iliskiler");
-const { notlar } = require("../data/dummy");
+const { Soru, Cevap, Kullanici, Ders, Not } = require("../models/iliskiler");
 const slugUret = require("../helpers/slug");
 const seviyeBul = require("../helpers/seviye");
 const { puanVer } = require("../helpers/puan");
@@ -99,7 +98,7 @@ exports.detay = async (req, res, next) => {
             },
             soran: kisiOzeti(soru.Kullanici),
             ders: ders,
-            dersNotSayisi: ders ? notlar.filter(n => n.dersId === ders.id).length : 0,
+            dersNotSayisi: ders ? await Not.count({ where: { dersId: ders.id, durum: "onaylandi" } }) : 0,
             dersSoruSayisi: dersSoruSayisi,
             cevaplar: [...enIyi, ...digerleri],
             soranBenim: soranBenim

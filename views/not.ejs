@@ -54,20 +54,42 @@
 
             <!-- İndirme hakkı -->
             <div class="sinaps-kart turuncu-serit mb-3">
-                <div class="d-flex justify-content-between mb-2">
-                    <span class="soluk">İndirme hakkın</span>
-                    <span class="puan"><%= hak.kalan %> / <%= hak.toplam %></span>
-                </div>
-                <div class="ilerleme mb-3">
-                    <div class="ilerleme-dolu" style="width: <%= Math.round(hak.kalan / hak.toplam * 100) %>%;"></div>
-                </div>
+                <% if (mesaj) { %>
+                    <div class="alert alert-<%= mesaj.tur %> py-2 small"><%= mesaj.metin %></div>
+                <% } %>
 
-                <% if (hak.kalan > 0) { %>
-                    <a href="#" class="btn btn-turuncu w-100"><i class="bi bi-download"></i> İndir</a>
-                    <p class="soluk text-center mt-2 mb-0">Not yükleyerek hakkını artır</p>
+                <% if (!hak.girisli) { %>
+                    <!-- Giriş yapmamış ziyaretçi -->
+                    <p class="soluk mb-3">Notu indirmek için giriş yapmalısın. Yeni üyelerin 5 indirme hakkı var.</p>
+                    <a href="/not/<%= not.slug %>/indir" class="btn btn-turuncu w-100"><i class="bi bi-box-arrow-in-right"></i> Giriş yap ve indir</a>
+
                 <% } else { %>
-                    <button class="btn btn-secondary w-100" disabled>İndirme hakkın bitti</button>
-                    <a href="/not-yukle" class="d-block text-center mt-2">Not yükle, hak kazan</a>
+                    <!-- Hak sayacı -->
+                    <div class="d-flex justify-content-between mb-2">
+                        <span class="soluk">İndirme hakkın</span>
+                        <span class="puan"><%= hak.sinirsiz ? "Sınırsız" : hak.kalan + " / " + hak.toplam %></span>
+                    </div>
+                    <% if (!hak.sinirsiz) { %>
+                        <div class="ilerleme mb-3">
+                            <div class="ilerleme-dolu" style="width: <%= Math.round(hak.kalan / hak.toplam * 100) %>%;"></div>
+                        </div>
+                    <% } %>
+
+                    <% if (!not.dosya) { %>
+                        <button class="btn btn-secondary w-100" disabled>Bu örnek notun dosyası yok</button>
+                    <% } else if (hak.ucretsiz || hak.kalan > 0) { %>
+                        <!-- POST + CSRF: hak harcayan işlem başka bir siteden tetiklenemesin -->
+                        <form action="/not/<%= not.slug %>/indir" method="POST">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button type="submit" class="btn btn-turuncu w-100"><i class="bi bi-download"></i> İndir</button>
+                        </form>
+                        <p class="soluk text-center mt-2 mb-0">
+                            <%= hak.ucretsiz ? "Bu indirme hakkını harcamaz" : "Bu indirme 1 hak harcar" %>
+                        </p>
+                    <% } else { %>
+                        <button class="btn btn-secondary w-100" disabled>İndirme hakkın bitti</button>
+                        <a href="/not-yukle" class="d-block text-center mt-2">Not yükle, onaylanınca +3 hak kazan</a>
+                    <% } %>
                 <% } %>
             </div>
 

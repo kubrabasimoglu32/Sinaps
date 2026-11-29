@@ -1,5 +1,5 @@
 const { Kullanici, Soru, Cevap, PuanHareketi, Bolum } = require("../models/iliskiler");
-const { notlar, bekleyenNotlar } = require("../data/dummy");
+const { ONAYLI, notOzetleri } = require("../helpers/notListesi");
 const { seviyeDetay } = require("../helpers/seviye");
 const { sinifAdi } = require("../helpers/sinif");
 
@@ -7,9 +7,9 @@ const rolAdi = { admin: "Admin", moderator: "Moderatör", ogrenci: "Öğrenci" }
 
 // ===== Profil sayfasını hazırlayıp gösterir =====
 // kendisiMi: sayfaya bakan kişi profilin sahibi mi? (puan geçmişi sadece ona görünür)
-// Sorular, cevaplar ve puan geçmişi veritabanından; notlar henüz dummy'de
+// Notlar, sorular, cevaplar ve puan geçmişi veritabanından
 const profilGoster = async (res, kisi, kendisiMi) => {
-    const kisininNotlari = notlar.filter(n => n.yukleyen === kisi.ad);
+    const kisininNotlari = await notOzetleri({ ...ONAYLI, kullaniciId: kisi.id });
 
     const sorular = await Soru.findAll({
         where: { kullaniciId: kisi.id },
@@ -73,7 +73,8 @@ const profilGoster = async (res, kisi, kendisiMi) => {
         profil: profil,
         kendisiMi: kendisiMi,
         puanGecmisi: puanGecmisi,
-        bekleyenNotlar: kendisiMi ? bekleyenNotlar.filter(n => n.yukleyen === kisi.ad) : []
+        // Onay bekleyen notlar sadece sahibine görünür
+        bekleyenNotlar: kendisiMi ? await notOzetleri({ durum: "beklemede", kullaniciId: kisi.id }) : []
     });
 };
 
