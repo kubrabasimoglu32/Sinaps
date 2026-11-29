@@ -1,5 +1,5 @@
-const { Kullanici, Soru, Cevap, Bolum, Ders } = require("./iliskiler");
-const { kullanicilar, sorular, cevaplar, bolumler, dersler } = require("../data/dummy");
+const { Kullanici, Soru, Cevap, Bolum, Ders, Duyuru } = require("./iliskiler");
+const { kullanicilar, sorular, cevaplar, bolumler, dersler, duyurular } = require("../data/dummy");
 
 // Bölümler ve dersler (diğer her şey bunlara bağlı olduğu için ilk sırada)
 const bolumVeDersleriEkle = async () => {
@@ -62,10 +62,31 @@ const sorulariEkle = async () => {
     console.log("Örnek sorular ve cevaplar eklendi.");
 };
 
+// Duyurular (yazar adı → kullanıcı id'si)
+const duyurulariEkle = async () => {
+    if ((await Duyuru.count()) > 0) return;
+
+    const idler = {};
+    (await Kullanici.findAll()).forEach((k) => { idler[k.ad] = k.id; });
+
+    await Duyuru.bulkCreate(
+        duyurular.map((d) => ({
+            id: d.id,
+            baslik: d.baslik,
+            slug: d.slug,
+            icerik: d.icerik,
+            tarih: d.tarih,
+            kullaniciId: idler[d.yazar] || null
+        }))
+    );
+    console.log("Örnek duyurular eklendi.");
+};
+
 const baslangicVerisiEkle = async () => {
     await bolumVeDersleriEkle();
     await kullanicilariEkle();
     await sorulariEkle();
+    await duyurulariEkle();
 };
 
 module.exports = baslangicVerisiEkle;

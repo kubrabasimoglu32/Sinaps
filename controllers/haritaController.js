@@ -1,5 +1,5 @@
-const { notlar, duyurular } = require("../data/dummy");
-const { Soru, Bolum, Ders } = require("../models/iliskiler");
+const { notlar } = require("../data/dummy");
+const { Soru, Bolum, Ders, Duyuru } = require("../models/iliskiler");
 
 // Sabit sayfalar (xml: false olanlar arama motorlarına bildirilmez)
 // Galeri modülü eklenince buraya da eklenecek
@@ -34,7 +34,7 @@ exports.sayfa = async (req, res, next) => {
         title: "Site haritası",
         sabitSayfalar: sabitSayfalar,
         agac: agac,
-        duyurular: duyurular,
+        duyurular: await Duyuru.findAll({ attributes: ["slug", "baslik", "tarih"], order: [["tarih", "DESC"]], raw: true }),
         sorular: await Soru.findAll({ attributes: ["slug", "baslik"], order: [["tarih", "DESC"]] })
     });
     } catch (err) {
@@ -49,6 +49,7 @@ exports.xml = async (req, res, next) => {
     const sorular = await Soru.findAll({ attributes: ["slug", "tarih"] });
     const bolumler = await Bolum.findAll({ attributes: ["slug"], raw: true });
     const dersler = await Ders.findAll({ attributes: ["slug"], raw: true });
+    const duyurular = await Duyuru.findAll({ attributes: ["slug", "tarih"], raw: true });
 
     // Sitedeki bütün herkese açık adresler
     const adresler = [

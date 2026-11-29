@@ -62,9 +62,21 @@ Veritabanına (MySQL + Sequelize) geçiş sırasında yapılan değişiklikler, 
 - `sync({ alter: true })` planlanmıştı ama **yapılmadı**: MySQL'de her yeniden başlatmada `unique` alanlar için yeni indeks ekleyebiliyor, nodemon çok sık yeniden başlattığı için zamanla "çok fazla indeks" hatası verebilirdi. Bağlantılar `constraints: false` ile kurulduğu için gerek de kalmadı.
 - Test: Projenin bir kopyası SQLite ile çalıştırılıp bütün sayfalar, giriş, soru sorma, cevap, en iyi cevap ve rol değiştirme denendi.
 
+## 7. Duyurular
+- `models/Duyuru.js` (`duyurular`): baslik, slug (`unique`), icerik (`TEXT`), tarih.
+- `iliskiler.js`: Kullanıcı → duyuru. Yazar `kullaniciId` ile tutuluyor.
+  `onDelete: "SET NULL"`: Yazan kullanıcı silinirse duyuru silinmez, yazar boş kalır ve sayfada "Silinmiş kullanıcı" yazar.
+- `seed.js`: Örnek 3 duyuru (yazar adı → kullanıcı id'si), kullanıcılardan sonra ekleniyor.
+- `adminController.js`: Listeleme, ekleme, düzenleme ve silme veritabanından.
+  - Slug çakışma kontrolü artık veritabanındaki slug'lara bakıyor (`duyuruSluglari`). Düzenlemede `Op.ne` ile duyurunun kendi slug'ı hariç tutuluyor.
+  - Ekleme ve düzenleme formu tek yardımcıdan gösteriliyor (`duyuruFormu`).
+- `siteController.js`: `yeniDuyurular(kosul, limit)` veritabanından okuyor. Ana sayfa (son 3), `/duyurular`, `/duyuru/:slug` (yanında diğer 3 duyuru).
+- `haritaController.js`: Site haritası ve `sitemap.xml` duyuruları veritabanından.
+- View dosyalarına dokunulmadı: Veri aynı şekilde (`{ id, baslik, slug, tarih, icerik, yazar }`) gönderiliyor.
+- Test: Listeleme, detay, olmayan duyuruda 404, aynı başlıkla ekleme (`sinaps-yayinda-2`), boş form uyarısı, düzenlemede slug yenilenmesi, silme.
+
 ---
 
 ## Hâlâ dummy'de olanlar
 - Notlar ve bekleyen notlar
-- Duyurular
 - Galeri afişleri

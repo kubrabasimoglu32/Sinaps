@@ -1,5 +1,6 @@
-const { notlar, duyurular } = require("../data/dummy");
-const { Kullanici, Soru, Bolum, Ders } = require("../models/iliskiler");
+const { notlar } = require("../data/dummy");
+const { Kullanici, Soru, Bolum, Ders, Duyuru } = require("../models/iliskiler");
+const { Op } = require("sequelize");
 const { soruOzetleri } = require("../helpers/soruListesi");
 const seviyeBul = require("../helpers/seviye");
 
@@ -25,8 +26,24 @@ const bolumOzeti = (bolum, dersler) => {
 // 404 sayfasını gösterir
 const bulunamadi = (res) => res.status(404).render("404", { title: "Sayfa bulunamadı" });
 
-// Duyuruları yeniden eskiye sıralar
-const yeniDuyurular = () => [...duyurular].sort((a, b) => b.tarih.localeCompare(a.tarih));
+// Duyuruları yeniden eskiye, yazar adıyla birlikte getirir
+//   kosul: hangi duyurular, limit: en fazla kaç tane
+const yeniDuyurular = async (kosul = {}, limit) => {
+    const kayitlar = await Duyuru.findAll({
+        where: kosul,
+        include: [{ model: Kullanici, attributes: ["ad"] }],
+        order: [["tarih", "DESC"], ["id", "DESC"]],
+        limit: limit
+    });
+    return kayitlar.map(d => ({
+        id: d.id,
+        baslik: d.baslik,
+        slug: d.slug,
+        tarih: d.tarih,
+        icerik: d.icerik,
+        yazar: d.Kullanici ? d.Kullanici.ad : "Silinmiş kullanıcı"
+    }));
+};
 
 // ===================================================
 // SAYFALAR
@@ -51,7 +68,7 @@ exports.anasayfa = async (req, res, next) => {
             bolumler: bolumler.map(b => bolumOzeti(b, dersler)),
             notlar: notListesi,
             liderler: liderler,
-            duyurular: yeniDuyurular().slice(0, 3),   // en yeni 3 duyuru
+            duyurular: await yeniDuyurular({}, 3),    // en yeni 3 duyuru
             sorular: await soruOzetleri({}, 5)        // en yeni 5 soru
         });
     } catch (err) {
@@ -151,17 +168,25 @@ exports.notDetay = async (req, res, next) => {
 };
 
 // ===== DUYURULAR LİSTESİ: /duyurular =====
-exports.duyurular = (req, res) => {
-    res.render("duyurular", { title: "Duyurular", duyurular: yeniDuyurular() });
+exports.duyurular = async (req, res, next) => {
+    try {
+        res.render("duyurular", { title: "Duyurular", duyurular: await yeniDuyurular() });
+    } catch (err) {
+        next(err);
+    }
 };
 
 // ===== DUYURU DETAY: /duyuru/:slug =====
-exports.duyuruDetay = (req, res) => {
-    const duyuru = duyurular.find(d => d.slug === req.params.slug);
-    if (!duyuru) return bulunamadi(res);
+exports.duyuruDetay = async (req, res, next) => {
+    try {
+        const [duyuru] = await yeniDuyurular({ slug: req.params.slug }, 1);
+        if (!duyuru) return bulunamadi(res);
 
-    // Kenar sütun için diğer duyurular (bu hariç, en yeni 3)
-    const digerleri = yeniDuyurular().filter(d => d.id !== duyuru.id).slice(0, 3);
+        // Kenar sütun için diğer duyurular (bu hariç, en yeni 3)
+        const digerleri = await yeniDuyurular({ id: { [Op.ne]: duyuru.id } }, 3);
 
-    res.render("duyuru", { title: duyuru.baslik, duyuru: duyuru, digerleri: digerleri });
+        res.render("duyuru", { title: duyuru.baslik, duyuru: duyuru, digerleri: digerleri });
+    } catch (err) {
+        next(err);
+    }
 };

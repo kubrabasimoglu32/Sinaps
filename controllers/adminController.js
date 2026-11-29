@@ -1,5 +1,6 @@
-const { notlar, bekleyenNotlar, duyurular } = require("../data/dummy");
-const { Ders } = require("../models/iliskiler");
+const { notlar, bekleyenNotlar } = require("../data/dummy");
+const { Ders, Duyuru, Kullanici } = require("../models/iliskiler");
+const { Op } = require("sequelize");
 const slugUret = require("../helpers/slug");
 const { istatistikGetir } = require("../middleware/sayac");
 const { puanVer } = require("../helpers/puan");
@@ -75,99 +76,119 @@ exports.notReddet = async (req, res, next) => {
         next(err);
     }
 };
+// ===== DUYURU YARDIMCILARI =====
+// Formu hata mesajıyla yeniden gösterir (ekleme ve düzenleme için ortak)
+const duyuruFormu = (res, duyuru, hata, eski) => res.render("admin/duyuru-form", {
+    title: duyuru ? "Duyuruyu düzenle" : "Yeni duyuru",
+    aktif: "duyurular",
+    duzenleme: !!duyuru,
+    action: duyuru ? `/admin/duyurular/${duyuru.id}/duzenle` : "/admin/duyurular/yeni",
+    hata: hata,
+    eski: eski
+});
+
+// Veritabanındaki slug'lar (haricId verilirse o duyurunun kendi slug'ı hariç)
+const duyuruSluglari = async (haricId) => {
+    const kosul = haricId ? { id: { [Op.ne]: haricId } } : {};
+    return (await Duyuru.findAll({ where: kosul, attributes: ["slug"] })).map(d => d.slug);
+};
+
 // ===== DUYURU LİSTESİ: /admin/duyurular =====
-exports.duyuruListesi = (req, res) => {
-    const sirali = [...duyurular].sort((a, b) => b.tarih.localeCompare(a.tarih));
-    res.render("admin/duyurular", { title: "Duyurular", aktif: "duyurular", duyurular: sirali });
+exports.duyuruListesi = async (req, res, next) => {
+    try {
+        const kayitlar = await Duyuru.findAll({
+            include: [{ model: Kullanici, attributes: ["ad"] }],
+            order: [["tarih", "DESC"], ["id", "DESC"]]
+        });
+        const sirali = kayitlar.map(d => ({
+            id: d.id,
+            baslik: d.baslik,
+            slug: d.slug,
+            tarih: d.tarih,
+            icerik: d.icerik,
+            yazar: d.Kullanici ? d.Kullanici.ad : "Silinmiş kullanıcı"
+        }));
+        res.render("admin/duyurular", { title: "Duyurular", aktif: "duyurular", duyurular: sirali });
+    } catch (err) {
+        next(err);
+    }
 };
 
 // ===== DUYURU EKLEME FORMU: GET /admin/duyurular/yeni =====
 exports.duyuruEkleSayfasi = (req, res) => {
-    res.render("admin/duyuru-form", {
-        title: "Yeni duyuru",
-        aktif: "duyurular",
-        duzenleme: false,
-        action: "/admin/duyurular/yeni",
-        hata: null,
-        eski: {}
-    });
+    duyuruFormu(res, null, null, {});
 };
 
 // ===== DUYURU KAYDET: POST /admin/duyurular/yeni =====
-exports.duyuruEkle = (req, res) => {
-    const baslik = (req.body.baslik || "").trim();
-    const icerik = (req.body.icerik || "").trim();
+exports.duyuruEkle = async (req, res, next) => {
+    try {
+        const baslik = (req.body.baslik || "").trim();
+        const icerik = (req.body.icerik || "").trim();
 
-    if (!baslik || !icerik) {
-        return res.render("admin/duyuru-form", {
-            title: "Yeni duyuru", aktif: "duyurular",
-            duzenleme: false, action: "/admin/duyurular/yeni",
-            hata: "Başlık ve içerik boş bırakılamaz.",
-            eski: { baslik, icerik }
+        if (!baslik || !icerik) {
+            return duyuruFormu(res, null, "Başlık ve içerik boş bırakılamaz.", { baslik, icerik });
+        }
+
+        await Duyuru.create({
+            baslik: baslik,
+            slug: slugUret(baslik, await duyuruSluglari()),    // ← SLUGIFY burada
+            icerik: icerik,
+            tarih: new Date().toISOString().slice(0, 10),        // bugün: "2026-11-29"
+            kullaniciId: req.session.kullanici.id
         });
+
+        res.redirect("/admin/duyurular");
+    } catch (err) {
+        next(err);
     }
-
-    const yeniDuyuru = {
-        id: duyurular.length ? Math.max(...duyurular.map(d => d.id)) + 1 : 1,
-        baslik: baslik,
-        slug: slugUret(baslik, duyurular.map(d => d.slug)),    // ← SLUGIFY burada
-        tarih: new Date().toISOString().slice(0, 10),            // bugün: "2026-11-16"
-        yazar: req.session.kullanici.ad,
-        icerik: icerik
-    };
-    duyurular.push(yeniDuyuru);
-
-    res.redirect("/admin/duyurular");
 };
 
 // ===== DUYURU SİL: POST /admin/duyurular/:id/sil =====
-exports.duyuruSil = (req, res) => {
-    const sira = duyurular.findIndex(d => d.id === Number(req.params.id));
-    if (sira !== -1) duyurular.splice(sira, 1);
-    res.redirect("/admin/duyurular");
+exports.duyuruSil = async (req, res, next) => {
+    try {
+        await Duyuru.destroy({ where: { id: Number(req.params.id) } });
+        res.redirect("/admin/duyurular");
+    } catch (err) {
+        next(err);
+    }
 };
 
 // ===== DUYURU DÜZENLEME FORMU: GET /admin/duyurular/:id/duzenle =====
-exports.duyuruDuzenleSayfasi = (req, res) => {
-    const duyuru = duyurular.find(d => d.id === Number(req.params.id));
-    if (!duyuru) return res.redirect("/admin/duyurular");
+exports.duyuruDuzenleSayfasi = async (req, res, next) => {
+    try {
+        const duyuru = await Duyuru.findByPk(Number(req.params.id), { raw: true });
+        if (!duyuru) return res.redirect("/admin/duyurular");
 
-    res.render("admin/duyuru-form", {
-        title: "Duyuruyu düzenle",
-        aktif: "duyurular",
-        duzenleme: true,
-        action: `/admin/duyurular/${duyuru.id}/duzenle`,
-        hata: null,
-        eski: duyuru   // form, mevcut başlık ve içerikle dolu açılsın
-    });
+        duyuruFormu(res, duyuru, null, duyuru);   // form, mevcut başlık ve içerikle dolu açılsın
+    } catch (err) {
+        next(err);
+    }
 };
 
 // ===== DUYURU GÜNCELLE: POST /admin/duyurular/:id/duzenle =====
-exports.duyuruGuncelle = (req, res) => {
-    const duyuru = duyurular.find(d => d.id === Number(req.params.id));
-    if (!duyuru) return res.redirect("/admin/duyurular");
+exports.duyuruGuncelle = async (req, res, next) => {
+    try {
+        const duyuru = await Duyuru.findByPk(Number(req.params.id));
+        if (!duyuru) return res.redirect("/admin/duyurular");
 
-    const baslik = (req.body.baslik || "").trim();
-    const icerik = (req.body.icerik || "").trim();
+        const baslik = (req.body.baslik || "").trim();
+        const icerik = (req.body.icerik || "").trim();
 
-    if (!baslik || !icerik) {
-        return res.render("admin/duyuru-form", {
-            title: "Duyuruyu düzenle", aktif: "duyurular",
-            duzenleme: true, action: `/admin/duyurular/${duyuru.id}/duzenle`,
-            hata: "Başlık ve içerik boş bırakılamaz.",
-            eski: { baslik, icerik }
-        });
+        if (!baslik || !icerik) {
+            return duyuruFormu(res, duyuru, "Başlık ve içerik boş bırakılamaz.", { baslik, icerik });
+        }
+
+        // Başlık değiştiyse slug'ı yeniden üret (bu duyurunun kendi slug'ı hariç)
+        if (baslik !== duyuru.baslik) {
+            duyuru.slug = slugUret(baslik, await duyuruSluglari(duyuru.id));
+        }
+
+        duyuru.baslik = baslik;
+        duyuru.icerik = icerik;
+        await duyuru.save();
+
+        res.redirect("/admin/duyurular");
+    } catch (err) {
+        next(err);
     }
-
-    // Başlık değiştiyse slug'ı yeniden üret
-    if (baslik !== duyuru.baslik) {
-        // Bu duyurunun kendi slug'ı hariç diğer slug'lar
-        const digerSluglar = duyurular.filter(d => d.id !== duyuru.id).map(d => d.slug);
-        duyuru.slug = slugUret(baslik, digerSluglar);
-    }
-
-    duyuru.baslik = baslik;
-    duyuru.icerik = icerik;
-
-    res.redirect("/admin/duyurular");
 };
