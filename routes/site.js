@@ -5,6 +5,7 @@ const router = express.Router();
 
 const siteController = require("../controllers/siteController");
 const haritaController = require("../controllers/haritaController");
+const aramaController = require("../controllers/aramaController");
 
 // Adres → Controller fonksiyonu
 router.get("/", siteController.anasayfa);
@@ -18,4 +19,5 @@ router.get("/site-haritasi", haritaController.sayfa);
 router.get("/sitemap.xml", haritaController.xml);
 router.get("/robots.txt", haritaController.robots);
 router.get("/galeri", galeriController.liste);
+router.get("/ara", aramaController.ara);
 module.exports = router;

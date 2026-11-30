@@ -24,6 +24,7 @@
             <div class="d-flex gap-2 align-items-center">
                <% if (kullanici) { %>
                     <!-- Giriş yapılmışsa -->
+                    <a href="/not-yukle" class="btn btn-turuncu btn-sm"><i class="bi bi-upload"></i> Not yükle</a>
                      <% if (kullanici.rol === "admin" || kullanici.rol === "moderator") { %>
                      <a href="/admin" class="btn btn-sm btn-light"><i class="bi bi-speedometer2"></i> Panel</a>
                      <% } %>

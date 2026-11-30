@@ -1,0 +1,46 @@
+<%- include("../partials/head") %>
+
+<div class="admin-duzen">
+    <%- include("partials/menu") %>
+
+    <main class="admin-icerik">
+        <nav class="breadcrumb mb-2"><a href="/admin/dersler">Bölüm ve dersler</a>&nbsp;›&nbsp;Dersi sil</nav>
+        <h3 class="mb-4">"<%= ders.ad %>" dersini sil</h3>
+
+        <% if (hata) { %>
+            <div class="alert alert-danger py-2"><%= hata %></div>
+        <% } %>
+
+        <div class="sinaps-kart" style="max-width: 640px; border-top-color: #dc3545;">
+            <% if (sayilar.not === 0 && sayilar.soru === 0) { %>
+                <p class="mb-3">Bu ders boş, içinde not ya da soru yok.</p>
+            <% } else { %>
+                <p class="mb-2"><strong>Bu işlem geri alınamaz.</strong> Ders ile birlikte şunlar da silinecek:</p>
+                <ul class="mb-3">
+                    <li><strong><%= sayilar.not %> not</strong><% if (sayilar.bekleyenNot > 0) { %> (<%= sayilar.bekleyenNot %> tanesi onay bekliyor)<% } %> ve dosyaları</li>
+                    <li><strong><%= sayilar.soru %> soru</strong> ve <strong><%= sayilar.cevap %> cevap</strong></li>
+                </ul>
+                <p class="soluk mb-3">
+                    Öğrencilerin kazandığı puanlar geri alınmaz. Bu notları indirenler harcadıkları indirme hakkını geri alır;
+                    notu yükleyenler bu notlardan kazandıkları indirme hakkını kaybeder.
+                </p>
+            <% } %>
+
+            <form action="/admin/dersler/<%= ders.id %>/sil" method="POST">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <% if (sayilar.not > 0 || sayilar.soru > 0) { %>
+                    <div class="mb-3">
+                        <label class="form-label">Onaylamak için dersin adını yaz: <strong><%= ders.ad %></strong></label>
+                        <input type="text" name="onay" class="form-control" autocomplete="off" required>
+                    </div>
+                <% } %>
+                <button type="submit" class="btn btn-danger">Dersi sil</button>
+                <a href="/admin/dersler" class="btn btn-link">Vazgeç</a>
+            </form>
+        </div>
+    </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

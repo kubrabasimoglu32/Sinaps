@@ -12,15 +12,15 @@
     <a href="/admin/sorular" class="menu-ogesi <%= aktif === 'sorular' ? 'aktif' : '' %>">
         <i class="bi bi-chat-dots"></i> Sorular
     </a>
+    <a href="/admin/galeri" class="menu-ogesi <%= aktif === 'galeri' ? 'aktif' : '' %>">
+        <i class="bi bi-images"></i> Galeri
+    </a>
 
     <!-- Sadece admin -->
     <% if (kullanici.rol === "admin") { %>
         <div class="menu-ayrac">SADECE ADMİN</div>
                 <a href="/admin/duyurular" class="menu-ogesi <%= aktif === 'duyurular' ? 'aktif' : '' %>">
             <i class="bi bi-megaphone"></i> Duyurular
-        </a>
-        <a href="/admin/galeri" class="menu-ogesi <%= aktif === 'galeri' ? 'aktif' : '' %>">
-            <i class="bi bi-images"></i> Galeri
         </a>
         <a href="/admin/dersler" class="menu-ogesi <%= aktif === 'dersler' ? 'aktif' : '' %>">
             <i class="bi bi-mortarboard"></i> Bölüm ve dersler

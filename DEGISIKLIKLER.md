@@ -156,11 +156,56 @@ Yeni paket: **`pdf-lib`** (PDF'in sayfa sayısını okumak, fotoğrafları PDF'e
 ### Test edilenler
 Ziyaretçi yükleme sayfasına giremiyor, CSRF'siz dosya gönderemiyor. PDF (sayfa sayısı doğru), 3 fotoğraf → 3 sayfalık PDF. Reddedilenler: içi PDF olmayan `.pdf`, PDF + fotoğraf, 6 MB fotoğraf, txt, 11 fotoğraf, dosyasız form, listede olmayan tür. Geçici klasör her seferinde boşalıyor. İnceleme sadece admin/moderatöre açık. Onaysız not indirilemiyor. Hak: 5 → indirince 4, aynı notu tekrar indirmek hak harcamıyor, 5 farklı not sonrası "hakkın bitti", daha önce indirilen not yine indirilebiliyor, kendi notu ücretsiz, admin sınırsız, onaylanan not başına +3. İndirme sayısı kişi başına bir kez artıyor. CSRF'siz indirme isteği 403. Reddedilen notun dosyası siliniyor.
 
+## 11. Arama, küçük eksikler, Bölüm ve dersler, dummy.js'in kaldırılması
+
+### Arama (`/ara?q=...`)
+- `controllers/aramaController.js`, `views/ara.ejs` (yeni), `routes/site.js` (1 satır).
+- Notlarda (başlık + açıklama, **sadece onaylılar**), sorularda (başlık + içerik) ve derslerde (ad) arıyor, sonuçları gruplayarak gösteriyor. Her gruptan en fazla 20 sonuç.
+- En az 2 karakter, en fazla 100 karakter.
+- `LIKE '%kelime%'` ile aranıyor. Kullanıcının yazdığı `%` ve `_` işaretlerinin başına `\` ekleniyor (`likeKalibi`), yoksa "%" yazan herkes bütün kayıtları getirirdi.
+- MySQL `utf8mb4_turkish_ci` olduğu için büyük/küçük harf ve İ/ı farkı sorun değil ("VERİ" yazan "veri yapıları"nı buluyor).
+- Aramaya yazılan metin `<%= %>` ile gösterildiği için `<script>` gibi kodlar çalışmıyor (XSS koruması).
+
+### Küçük eksikler
+- `navbar.ejs`: Giriş yapmış kişiye turuncu **Not yükle** düğmesi.
+- `admin/partials/menu.ejs`: **Galeri** bağlantısı moderatörün de gördüğü bölüme taşındı (galeriye ekleme/düzenleme yetkisi zaten vardı, silme hâlâ sadece admin'de).
+
+### Admin > Bölüm ve dersler (sadece admin)
+- `controllers/adminDersController.js`, `views/admin/dersler.ejs`, `views/admin/bolum-ders-form.ejs` (yeni), `routes/admin.js`.
+- Tek sayfada bölümler, dersleri ve her dersin not/soru sayısı. Bölüm ve ders ekleme, düzenleme, silme. Slug otomatik.
+- Aynı adda iki bölüm, aynı bölümde aynı adda iki ders eklenemiyor (büyük/küçük harf ve Türkçe karakter farkı yok sayılıyor). Farklı bölümlerde aynı adlı ders olabilir (`veritabani`, `veritabani-2`).
+- Dersi düzenlerken bölümü değiştirerek başka bölüme **taşınabiliyor**.
+- **Silme kuralı:** Bağlantılar `CASCADE` olduğu için bölüm silinse dersleri, ders silinse notları da silinirdi. Bu yüzden:
+  - Notu (onaylı ya da bekleyen) veya sorusu olan ders silinemiyor.
+  - Dersi ya da kayıtlı öğrencisi olan bölüm silinemiyor.
+  - Sil düğmesi sadece silinebilecek kayıtlarda görünüyor; adres elle yazılsa bile sunucu da kontrol ediyor.
+
+### `data/dummy.js` kaldırıldı
+- Örnek veriler (bölüm, ders, kullanıcı, soru, cevap, duyuru, afiş, not) `models/seed.js` içine taşındı ("Başlangıç verileri"). Kullanılmayan `puanHareketleri` örnekleri alınmadı.
+- `data/dummy.js` ve `data` klasörü silindi. Site her zaman veritabanından okuyor; `seed.js` sadece tablolar boşken (ilk kurulumda) çalışıyor.
+- Not: Örnek kullanıcıların e-postaları `seed.js`'te hâlâ `@samsun.edu.tr`. Mevcut veritabanında SQL ile `@gmail.com` yapılmıştı. Sadece sıfırdan kurulan bir veritabanını etkiler; girişte alan adı kontrolü olmadığı için sorun çıkarmaz.
+
+### Test edilenler
+`data` klasörü olmadan sıfırdan kurulum (6 tablo dolduruldu). Arama: boş, 1 harf, sonuçlu, sonuçsuz, `%%`, beklemedeki notların hiç çıkmaması, `<script>`. Navbar düğmesi sadece girişliye, moderatör menüsünde Galeri var ama Bölüm ve dersler yok, `/admin/dersler` moderatöre 403. Bölüm/ders ekleme, aynı ad uyarıları, geçersiz bölüm, düzenleme + taşıma (yeni adres çalışıyor), boş adla düzenleme uyarısı, dolu ders ve bölüm silinemiyor, boş olanlar siliniyor. Bütün genel sayfalar 200.
+
+## 12. Admin içi dolu dersi silebiliyor
+- Önceki kural ("notu ya da sorusu olan ders silinemez") kaldırıldı. Bölüm silme kuralı aynı kaldı (dersi ya da öğrencisi olan bölüm silinemez), bölüm silme sonra ele alınacak.
+- `views/admin/dersler.ejs`: Her derste **Sil** var. Boş ders küçük onay kutusuyla hemen siliniyor; içi dolu derste Sil onay sayfasına gidiyor.
+- `views/admin/ders-sil.ejs` (yeni): Neyin silineceğini gösteriyor (kaç not, kaçı onay bekliyor, kaç soru ve cevap). Admin **dersin adını tam olarak yazarak** onaylıyor (GitHub'da depo silme gibi). Ad yanlışsa silinmiyor.
+- `controllers/adminDersController.js`:
+  - `dersSilOnay` (GET) ve `dersSil` (POST). İçi doluysa sunucu da adın doğru yazıldığını kontrol ediyor (sadece sayfadaki kutuya güvenilmiyor).
+  - Silinenler: indirme kayıtları → notlar → sorular (en iyi cevap bağlantısı önce boşaltılıyor) → cevaplar → ders.
+  - Hepsi **tek transaction** içinde (`sequelize.transaction`): biri başarısız olursa hiçbiri silinmez, yarım kalmış veri olmaz.
+  - Not dosyaları, veritabanı silme başarılı olduktan **sonra** diskten siliniyor.
+- `routes/admin.js`: `GET /admin/dersler/:id/sil` (onay sayfası, sadece admin).
+- Yan etkiler (bilinçli karar):
+  - Puanlar ve puan geçmişi kalıyor (öğrencinin emeği).
+  - İndirme hakkı hesaplandığı için: o dersten not indirenler harcadıkları hakkı geri alıyor, notu onaylanmış yükleyenler o notlardan kazandıkları +3 hakkı kaybediyor.
+- Test: Not yükle → onayla → başka öğrenci indirsin → dersi sil. Adsız ve küçük harfle yazılmış ad reddedildi, doğru adla silindi. Ders, notları, soruları 404; dosya diskten silindi; indiren öğrencinin hakkı 4/5 → 5/5; yükleyenin hakkı 11 → 8, puanı aynı. Diğer bütün sayfalar 200. Moderatör onay sayfasına giremiyor (403). Boş ders doğrudan siliniyor.
+
 ---
 
 ## Henüz yapılmayanlar
-- `data/dummy.js`'in kaldırılması (seed verisi başka bir yere taşınmalı).
-- Arama (`/ara`), admin "Bölüm ve dersler" sayfası.
-- Notun ilk sayfasının önizlemesi (şu an not sayfasında sadece görsel bir yer tutucu var).
-- Navbar'da "Not yükle" bağlantısı (şu an ders ve not sayfalarından ulaşılıyor).
+- Bölüm silme (içindekilerle birlikte, öğrencilerin bölüm bilgisi boşalacak şekilde).
+- Notun ilk sayfasının önizlemesi (not sayfasında şu an sadece görsel bir yer tutucu var).
 - Deploy (Render + MySQL uyumlu bulut veritabanı; resimler ve not dosyaları için bulut depolama).

@@ -1,0 +1,83 @@
+<%- include("partials/head") %>
+<%- include("partials/navbar") %>
+
+<section class="sayfa-baslik">
+    <div class="container">
+        <nav class="breadcrumb"><a href="/">Ana Sayfa</a>&nbsp;›&nbsp;Ara</nav>
+        <h2 class="mb-3">Ara</h2>
+        <form action="/ara" method="GET" class="d-flex gap-2" style="max-width: 560px;">
+            <input type="text" name="q" class="form-control" value="<%= q %>" placeholder="Ders, not veya soru ara..." autofocus>
+            <button type="submit" class="btn btn-turuncu"><i class="bi bi-search"></i></button>
+        </form>
+    </div>
+</section>
+
+<main class="container py-5">
+    <% if (!q) { %>
+        <div class="bos-durum"><p class="soluk mb-0">Aramak istediğin ders, not ya da soruyu yaz.</p></div>
+
+    <% } else if (kisa) { %>
+        <div class="bos-durum"><p class="soluk mb-0">Arama için en az 2 karakter yaz.</p></div>
+
+    <% } else if (sonuc.toplam === 0) { %>
+        <div class="bos-durum">
+            <p class="soluk mb-3">"<%= q %>" için sonuç bulunamadı.</p>
+            <a href="/bolumler" class="btn btn-outline-primary btn-sm">Bölümlere göz at</a>
+        </div>
+
+    <% } else { %>
+        <p class="soluk mb-4">"<%= q %>" için <%= sonuc.toplam %> sonuç</p>
+
+        <!-- DERSLER -->
+        <% if (sonuc.dersler.length > 0) { %>
+            <h5 class="mb-3">Dersler (<%= sonuc.dersler.length %>)</h5>
+            <div class="row g-3 mb-4">
+                <% sonuc.dersler.forEach(d => { %>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="sinaps-kart h-100">
+                            <h6 class="mb-1"><a href="/ders/<%= d.slug %>"><%= d.ad %></a></h6>
+                            <span class="soluk"><%= d.bolum ? d.bolum.ad : "" %></span>
+                        </div>
+                    </div>
+                <% }) %>
+            </div>
+        <% } %>
+
+        <!-- NOTLAR -->
+        <% if (sonuc.notlar.length > 0) { %>
+            <h5 class="mb-3">Notlar (<%= sonuc.notlar.length %>)</h5>
+            <% sonuc.notlar.forEach(n => { %>
+                <div class="sinaps-kart mb-3 d-flex justify-content-between align-items-center gap-3">
+                    <div>
+                        <div class="ders-etiketi"><%= n.ders ? n.ders.ad : "" %></div>
+                        <h6 class="mb-1"><a href="/not/<%= n.slug %>"><%= n.baslik %></a></h6>
+                        <span class="soluk"><%= n.tur %> · <%= n.yukleyen %> · <%= n.sayfaSayisi %> sayfa</span>
+                    </div>
+                    <div class="soluk text-nowrap"><%= n.indirme %> indirme</div>
+                </div>
+            <% }) %>
+        <% } %>
+
+        <!-- SORULAR -->
+        <% if (sonuc.sorular.length > 0) { %>
+            <h5 class="mb-3 mt-4">Sorular (<%= sonuc.sorular.length %>)</h5>
+            <% sonuc.sorular.forEach(s => { %>
+                <div class="sinaps-kart mb-3 d-flex justify-content-between align-items-center gap-3">
+                    <div>
+                        <div class="ders-etiketi"><%= s.ders ? s.ders.ad : "" %></div>
+                        <h6 class="mb-1"><a href="/soru/<%= s.slug %>"><%= s.baslik %></a></h6>
+                        <span class="soluk"><%= s.soran %> · <%= s.tarih %></span>
+                    </div>
+                    <div class="text-center text-nowrap">
+                        <% if (s.enIyiCevapId) { %>
+                            <span class="en-iyi-etiket"><i class="bi bi-check-lg"></i> Çözüldü</span>
+                        <% } %>
+                        <div class="soluk mt-1"><%= s.cevapSayisi %> cevap</div>
+                    </div>
+                </div>
+            <% }) %>
+        <% } %>
+    <% } %>
+</main>
+
+<%- include("partials/footer") %>

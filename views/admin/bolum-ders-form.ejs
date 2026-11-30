@@ -1,0 +1,45 @@
+<%- include("../partials/head") %>
+
+<div class="admin-duzen">
+    <%- include("partials/menu") %>
+
+    <main class="admin-icerik">
+        <nav class="breadcrumb mb-2"><a href="/admin/dersler">Bölüm ve dersler</a>&nbsp;›&nbsp;<%= title %></nav>
+        <h3 class="mb-4"><%= title %></h3>
+
+        <% if (hata) { %>
+            <div class="alert alert-danger py-2"><%= hata %></div>
+        <% } %>
+
+        <div class="sinaps-kart" style="max-width: 560px;">
+            <form action="/admin/<%= tip === 'bolum' ? 'bolumler' : 'dersler' %>/<%= kayit.id %>/duzenle" method="POST">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+
+                <div class="mb-3">
+                    <label class="form-label"><%= tip === "bolum" ? "Bölüm adı" : "Ders adı" %></label>
+                    <input type="text" name="ad" class="form-control" maxlength="120" value="<%= kayit.ad %>" required>
+                    <div class="form-text">Ad değişirse sayfanın adresi de değişir.</div>
+                </div>
+
+                <% if (tip === "ders") { %>
+                    <div class="mb-3">
+                        <label class="form-label">Bölüm</label>
+                        <select name="bolum" class="form-select" required>
+                            <% bolumler.forEach(b => { %>
+                                <option value="<%= b.id %>" <%= kayit.bolumId === b.id ? "selected" : "" %>><%= b.ad %></option>
+                            <% }) %>
+                        </select>
+                        <div class="form-text">Başka bir bölüm seçersen ders notları ve sorularıyla birlikte o bölüme taşınır.</div>
+                    </div>
+                <% } %>
+
+                <button type="submit" class="btn btn-turuncu">Kaydet</button>
+                <a href="/admin/dersler" class="btn btn-link">Vazgeç</a>
+            </form>
+        </div>
+    </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

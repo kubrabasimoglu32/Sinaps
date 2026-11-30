@@ -9,6 +9,7 @@ const { rolGerekli } = require("../middleware/yetki");
 const { Not } = require("../models/iliskiler");
 const adminController = require("../controllers/adminController");
 const notController = require("../controllers/notController");
+const adminDersController = require("../controllers/adminDersController");
 
 
 // 1) Bu router'daki her sayfa için: sadece admin ve moderatör
@@ -55,6 +56,18 @@ router.post("/duyurular/yeni", sadeceAdmin, adminController.duyuruEkle);
 router.get("/duyurular/:id/duzenle", sadeceAdmin, adminController.duyuruDuzenleSayfasi);
 router.post("/duyurular/:id/duzenle", sadeceAdmin, adminController.duyuruGuncelle);
 router.post("/duyurular/:id/sil", sadeceAdmin, adminController.duyuruSil);
+// Bölüm ve dersler
+router.get("/dersler", sadeceAdmin, adminDersController.liste);
+router.post("/bolumler/yeni", sadeceAdmin, adminDersController.bolumEkle);
+router.get("/bolumler/:id/duzenle", sadeceAdmin, adminDersController.bolumDuzenleSayfasi);
+router.post("/bolumler/:id/duzenle", sadeceAdmin, adminDersController.bolumGuncelle);
+router.post("/bolumler/:id/sil", sadeceAdmin, adminDersController.bolumSil);
+router.post("/dersler/yeni", sadeceAdmin, adminDersController.dersEkle);
+router.get("/dersler/:id/duzenle", sadeceAdmin, adminDersController.dersDuzenleSayfasi);
+router.post("/dersler/:id/duzenle", sadeceAdmin, adminDersController.dersGuncelle);
+router.get("/dersler/:id/sil", sadeceAdmin, adminDersController.dersSilOnay);   // içi doluysa onay sayfası
+router.post("/dersler/:id/sil", sadeceAdmin, adminDersController.dersSil);
+
 router.get("/kullanicilar", sadeceAdmin, kullaniciController.liste);
 router.post("/kullanicilar/:id/rol", sadeceAdmin, kullaniciController.rolDegistir);
 router.post("/galeri/:id/sil", sadeceAdmin, galeriAdmin.sil);

@@ -1,0 +1,112 @@
+<%- include("../partials/head") %>
+
+<div class="admin-duzen">
+    <%- include("partials/menu") %>
+
+    <main class="admin-icerik">
+        <h3 class="mb-1">Bölüm ve dersler</h3>
+        <p class="soluk mb-4">Notu ya da sorusu olan bir ders silinirse içindekiler de silinir. Dersi ya da öğrencisi olan bölümler silinemez.</p>
+
+        <% if (mesaj) { %>
+            <div class="alert alert-<%= mesaj.tur %> py-2"><%= mesaj.metin %></div>
+        <% } %>
+
+        <!-- EKLEME FORMLARI -->
+        <div class="row g-3 mb-4">
+            <div class="col-lg-5">
+                <div class="sinaps-kart h-100">
+                    <h6 class="mb-3">Yeni bölüm</h6>
+                    <form action="/admin/bolumler/yeni" method="POST" class="d-flex gap-2">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <input type="text" name="ad" class="form-control" maxlength="120" placeholder="Bilgisayar Mühendisliği" required>
+                        <button type="submit" class="btn btn-turuncu text-nowrap"><i class="bi bi-plus-lg"></i> Ekle</button>
+                    </form>
+                </div>
+            </div>
+            <div class="col-lg-7">
+                <div class="sinaps-kart h-100">
+                    <h6 class="mb-3">Yeni ders</h6>
+                    <% if (bolumler.length === 0) { %>
+                        <p class="soluk mb-0">Ders eklemek için önce bir bölüm ekle.</p>
+                    <% } else { %>
+                        <form action="/admin/dersler/yeni" method="POST" class="d-flex gap-2 flex-wrap">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <input type="text" name="ad" class="form-control" style="flex: 1 1 180px;" maxlength="120" placeholder="Veritabanı Sistemleri" required>
+                            <select name="bolum" class="form-select" style="flex: 1 1 180px;" required>
+                                <% bolumler.forEach(b => { %>
+                                    <option value="<%= b.id %>"><%= b.ad %></option>
+                                <% }) %>
+                            </select>
+                            <button type="submit" class="btn btn-turuncu text-nowrap"><i class="bi bi-plus-lg"></i> Ekle</button>
+                        </form>
+                    <% } %>
+                </div>
+            </div>
+        </div>
+
+        <!-- BÖLÜMLER VE DERSLERİ -->
+        <% if (bolumler.length === 0) { %>
+            <div class="bos-durum"><p class="soluk mb-0">Henüz bölüm yok.</p></div>
+        <% } %>
+
+        <% bolumler.forEach(b => { %>
+            <div class="sinaps-kart p-0 mb-4">
+                <div class="d-flex justify-content-between align-items-center p-3 border-bottom">
+                    <div>
+                        <h5 class="mb-0"><%= b.ad %></h5>
+                        <span class="soluk"><%= b.dersler.length %> ders · <%= b.ogrenciSayisi %> öğrenci</span>
+                    </div>
+                    <div class="text-nowrap">
+                        <a href="/bolum/<%= b.slug %>" target="_blank" class="btn btn-sm btn-outline-primary">Gör</a>
+                        <a href="/admin/bolumler/<%= b.id %>/duzenle" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+                        <% if (b.dersler.length === 0 && b.ogrenciSayisi === 0) { %>
+                            <form action="/admin/bolumler/<%= b.id %>/sil" method="POST" class="d-inline"
+                                  onsubmit="return confirm('Bu bölüm silinsin mi?')">
+                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                            </form>
+                        <% } %>
+                    </div>
+                </div>
+
+                <% if (b.dersler.length === 0) { %>
+                    <p class="soluk p-3 mb-0">Bu bölümde henüz ders yok.</p>
+                <% } else { %>
+                    <table class="table align-middle mb-0">
+                        <thead>
+                            <tr><th>Ders</th><th>Not</th><th>Soru</th><th class="text-end">İşlem</th></tr>
+                        </thead>
+                        <tbody>
+                            <% b.dersler.forEach(d => { %>
+                                <tr>
+                                    <td><%= d.ad %></td>
+                                    <td><%= d.notSayisi %></td>
+                                    <td><%= d.soruSayisi %></td>
+                                    <td class="text-end text-nowrap">
+                                        <a href="/ders/<%= d.slug %>" target="_blank" class="btn btn-sm btn-outline-primary">Gör</a>
+                                        <a href="/admin/dersler/<%= d.id %>/duzenle" class="btn btn-sm btn-outline-secondary">Düzenle</a>
+                                        <% if (d.notSayisi === 0 && d.soruSayisi === 0) { %>
+                                            <!-- Boş ders: küçük onay kutusuyla hemen silinir -->
+                                            <form action="/admin/dersler/<%= d.id %>/sil" method="POST" class="d-inline"
+                                                  onsubmit="return confirm('Bu ders silinsin mi?')">
+                                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                            </form>
+                                        <% } else { %>
+                                            <!-- İçi dolu ders: onay sayfasına gider -->
+                                            <a href="/admin/dersler/<%= d.id %>/sil" class="btn btn-sm btn-outline-danger">Sil</a>
+                                        <% } %>
+                                    </td>
+                                </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                <% } %>
+            </div>
+        <% }) %>
+    </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
