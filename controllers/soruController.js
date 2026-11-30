@@ -11,6 +11,15 @@ const dersleriGetir = () => Ders.findAll({ order: [["ad", "ASC"]], raw: true });
 const bugun = () => new Date().toISOString().slice(0, 10);
 const bulunamadi = (res) => res.status(404).render("404", { title: "Sayfa bulunamadı" });
 
+// Soru sayfasında gösterilecek mesajlar (?durum=...)
+const MESAJLAR = {
+    soru:           { tur: "success", metin: "Sorun yayınlandı. +1 puan kazandın." },
+    cevap:          { tur: "success", metin: "Cevabın gönderildi. +5 puan kazandın." },
+    cevapKendi:     { tur: "success", metin: "Cevabın gönderildi." },
+    cevapSilindi:   { tur: "success", metin: "Cevabın silindi. Bu cevaptan kazandığın puan geri alındı." },
+    soruSilinemez:  { tur: "danger",  metin: "Başkalarının cevap yazdığı bir soruyu silemezsin." }
+};
+
 // Kullanıcının adını ve seviyesini verir
 const kisiOzeti = (k) => k
     ? { ad: k.ad, seviye: seviyeBul(k.puan) }
@@ -64,9 +73,12 @@ exports.detay = async (req, res, next) => {
         });
         if (!soru) return bulunamadi(res);
 
+        const oturum = req.session.kullanici;
+
         const tumCevaplar = soru.Cevaps.map(c => ({
             id: c.id,
             soruId: c.soruId,
+            benimMi: !!oturum && oturum.id === c.kullaniciId,   // kendi cevabıysa "Sil" düğmesi
             yazan: c.Kullanici ? c.Kullanici.ad : "",
             tarih: c.tarih,
             icerik: c.icerik,
@@ -77,9 +89,11 @@ exports.detay = async (req, res, next) => {
         const enIyi = tumCevaplar.filter(c => c.id === soru.enIyiCevapId);
         const digerleri = tumCevaplar.filter(c => c.id !== soru.enIyiCevapId);
 
-        // Sayfaya bakan kişi soruyu soran kişi mi? ("En iyi seç" butonu için)
-        const oturum = req.session.kullanici;
+        // Sayfaya bakan kişi soruyu soran kişi mi? ("En iyi seç" ve "Sil" butonları için)
         const soranBenim = !!oturum && oturum.id === soru.kullaniciId;
+
+        // Soru sadece başkalarının cevabı yoksa silinebilir
+        const soruSilinebilir = soranBenim && soru.Cevaps.every(c => c.kullaniciId === soru.kullaniciId);
 
         const ders = await Ders.findByPk(soru.dersId, { raw: true });
         const dersSoruSayisi = await Soru.count({ where: { dersId: soru.dersId } });
@@ -94,6 +108,7 @@ exports.detay = async (req, res, next) => {
                 tarih: soru.tarih,
                 dersId: soru.dersId,
                 enIyiCevapId: soru.enIyiCevapId,
+                soran: soru.Kullanici ? soru.Kullanici.ad : "",   // sayfa bunu kullanıyordu ama gönderilmiyordu
                 ders: ders
             },
             soran: kisiOzeti(soru.Kullanici),
@@ -101,7 +116,9 @@ exports.detay = async (req, res, next) => {
             dersNotSayisi: ders ? await Not.count({ where: { dersId: ders.id, durum: "onaylandi" } }) : 0,
             dersSoruSayisi: dersSoruSayisi,
             cevaplar: [...enIyi, ...digerleri],
-            soranBenim: soranBenim
+            soranBenim: soranBenim,
+            soruSilinebilir: soruSilinebilir,
+            mesaj: MESAJLAR[req.query.durum] || null
         });
     } catch (err) {
         next(err);
@@ -153,7 +170,7 @@ exports.soruSor = async (req, res, next) => {
         });
 
         await puanVer(req.session.kullanici.ad, 1, `Soru sordun: ${baslik}`);   // Ödül: soru sormak +1
-        res.redirect(`/soru/${yeniSoru.slug}`);
+        res.redirect(`/soru/${yeniSoru.slug}?durum=soru`);
     } catch (err) {
         next(err);
     }
@@ -176,11 +193,12 @@ exports.cevapYaz = async (req, res, next) => {
         });
 
         // Ödül: cevap yazmak +5 (kendi sorusunu cevaplayan puan almaz)
-        if (req.session.kullanici.id !== soru.kullaniciId) {
+        const kendiSorusu = req.session.kullanici.id === soru.kullaniciId;
+        if (!kendiSorusu) {
             await puanVer(req.session.kullanici.ad, 5, `Cevap yazdın: ${soru.baslik}`);
         }
 
-        res.redirect(`/soru/${soru.slug}#cevap-${yeniCevap.id}`);
+        res.redirect(`/soru/${soru.slug}?durum=${kendiSorusu ? "cevapKendi" : "cevap"}#cevap-${yeniCevap.id}`);
     } catch (err) {
         next(err);
     }
@@ -226,6 +244,64 @@ exports.enIyiSec = async (req, res, next) => {
         await puanVer(cevap.Kullanici.ad, 15, `Cevabın en iyi seçildi: ${soru.baslik}`);   // Ödül: en iyi cevap +15
 
         res.redirect(`/soru/${soru.slug}`);
+    } catch (err) {
+        next(err);
+    }
+};
+
+// ===== KENDİ CEVABINI SİL: POST /cevap/:id/sil =====
+// Kazanılan puan geri alınır; yoksa biri cevap yazıp silerek sonsuz puan toplayabilirdi.
+exports.cevapSil = async (req, res, next) => {
+    try {
+        const cevap = await Cevap.findByPk(Number(req.params.id), { include: [{ model: Soru }] });
+        if (!cevap || !cevap.Soru) return bulunamadi(res);
+
+        const ben = req.session.kullanici;
+        if (cevap.kullaniciId !== ben.id) {
+            return res.status(403).render("403", { title: "Yetkin yok", mesaj: "Sadece kendi cevabını silebilirsin." });
+        }
+
+        const soru = cevap.Soru;
+
+        // En iyi cevap seçilmişse: seçim kalkar, 15 puan geri alınır
+        if (soru.enIyiCevapId === cevap.id) {
+            soru.enIyiCevapId = null;
+            await soru.save();
+            await puanVer(ben.ad, -15, `En iyi cevabını sildin: ${soru.baslik}`);
+        }
+        // Başkasının sorusuna yazılmışsa +5 puan almıştı: geri alınır
+        if (soru.kullaniciId !== ben.id) {
+            await puanVer(ben.ad, -5, `Cevabını sildin: ${soru.baslik}`);
+        }
+
+        await cevap.destroy();
+        res.redirect(`/soru/${soru.slug}?durum=cevapSilindi`);
+    } catch (err) {
+        next(err);
+    }
+};
+
+// ===== KENDİ SORUNU SİL: POST /soru/:slug/sil =====
+// Başkaları cevap yazdıysa silinemez (onların emeği de giderdi). +1 puan geri alınır.
+exports.soruSil = async (req, res, next) => {
+    try {
+        const soru = await Soru.findOne({ where: { slug: req.params.slug }, include: [{ model: Cevap }] });
+        if (!soru) return bulunamadi(res);
+
+        const ben = req.session.kullanici;
+        if (soru.kullaniciId !== ben.id) {
+            return res.status(403).render("403", { title: "Yetkin yok", mesaj: "Sadece kendi sorunu silebilirsin." });
+        }
+        if (soru.Cevaps.some(c => c.kullaniciId !== ben.id)) {
+            return res.redirect(`/soru/${soru.slug}?durum=soruSilinemez`);
+        }
+
+        const baslik = soru.baslik;
+        await Cevap.destroy({ where: { soruId: soru.id } });   // varsa kendi yazdığı cevaplar
+        await soru.destroy();
+        await puanVer(ben.ad, -1, `Sorunu sildin: ${baslik}`);
+
+        res.redirect("/sorular");
     } catch (err) {
         next(err);
     }

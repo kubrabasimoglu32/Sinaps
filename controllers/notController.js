@@ -3,6 +3,7 @@ const { Not, Ders, Indirme } = require("../models/iliskiler");
 const slugUret = require("../helpers/slug");
 const { notDosyasiHazirla, geciciDosyalariSil, notDosyaYolu, notDosyasiSil } = require("../helpers/notDosyasi");
 const { hakDurumu, ucretsizMi } = require("../helpers/indirmeHakki");
+const { puanVer } = require("../helpers/puan");
 
 // Formdaki tür seçenekleri (başka bir değer gelirse kabul edilmez)
 const NOT_TURLERI = ["Ders notu", "Özet", "Çıkmış sorular", "Ödev çözümü"];
@@ -23,14 +24,16 @@ const DOSYA_HATALARI = {
 const today = () => new Date().toISOString().slice(0, 10);
 
 // Yükleme formunu gösterir (hata varsa girilen bilgilerle birlikte)
-const formuGoster = async (res, hata, eski, basari = false) => {
+// durum: "gonderildi" (onaya gitti) ya da "yayinda" (admin/moderatör yükledi, doğrudan yayında)
+const formuGoster = async (res, hata, eski, durum = null) => {
     res.render("not-yukle", {
         title: "Not yükle",
         dersler: await Ders.findAll({ order: [["ad", "ASC"]], raw: true }),
         turler: NOT_TURLERI,
         hata: hata,
         eski: eski,
-        basari: basari
+        durum: durum,
+        notSlug: eski.notSlug || null
     });
 };
 
@@ -39,7 +42,8 @@ const formuGoster = async (res, hata, eski, basari = false) => {
 exports.yuklemeSayfasi = async (req, res, next) => {
     try {
         // Ders sayfasından gelindiyse o ders seçili gelsin: /not-yukle?ders=veri-yapilari
-        await formuGoster(res, null, { dersSlug: req.query.ders || "" }, req.query.durum === "gonderildi");
+        const durum = ["gonderildi", "yayinda"].includes(req.query.durum) ? req.query.durum : null;
+        await formuGoster(res, null, { dersSlug: req.query.ders || "", notSlug: req.query.not }, durum);
     } catch (err) {
         next(err);
     }
@@ -76,8 +80,12 @@ exports.yukle = async (req, res, next) => {
         }
 
         // 3) Kayıt: not "beklemede" olarak eklenir, moderatör onaylayınca yayına girer
+        // Admin ve moderatörün notu onaya gitmez, doğrudan yayına girer (onu zaten onlar onaylıyor)
+        const ben = req.session.kullanici;
+        const yetkili = ben.rol === "admin" || ben.rol === "moderator";
+
         const mevcutSluglar = (await Not.findAll({ attributes: ["slug"], raw: true })).map(n => n.slug);
-        await Not.create({
+        const yeniNot = await Not.create({
             baslik: eski.baslik,
             slug: slugUret(eski.baslik, mevcutSluglar),
             aciklama: eski.aciklama,
@@ -85,12 +93,17 @@ exports.yukle = async (req, res, next) => {
             dosyaTuru: hazirDosya.dosyaTuru,
             sayfaSayisi: hazirDosya.sayfaSayisi,
             tarih: today(),
-            durum: "beklemede",
+            durum: yetkili ? "onaylandi" : "beklemede",
             dosya: hazirDosya.dosya,
             dersId: ders.id,
             kullaniciId: req.session.kullanici.id
         });
 
+        if (yetkili) {
+            // Normal öğrencideki gibi: +20 puan (indirme hakkı +3 kendiliğinden hesaplanır)
+            await puanVer(ben.ad, 20, `Notun yayınlandı: ${yeniNot.baslik}`);
+            return res.redirect(`/not-yukle?durum=yayinda&not=${encodeURIComponent(yeniNot.slug)}`);
+        }
         res.redirect("/not-yukle?durum=gonderildi");
     } catch (err) {
         // Kayıt başarısız olduysa üretilen dosya diskte boşuna kalmasın

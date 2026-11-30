@@ -12,10 +12,15 @@
     <div class="row g-4">
         <div class="col-lg-8">
             <div class="sinaps-kart p-4">
-                <% if (basari) { %>
+                <% if (durum === "gonderildi") { %>
                     <div class="alert alert-success py-2">
                         Notun gönderildi. Moderatör onayladığında yayına girecek.
                         Durumunu <a href="/profil">profilinden</a> takip edebilirsin.
+                    </div>
+                <% } else if (durum === "yayinda") { %>
+                    <div class="alert alert-success py-2">
+                        Notun yayında, +20 puan kazandın.
+                        <% if (notSlug) { %><a href="/not/<%= notSlug %>">Notu gör</a><% } %>
                     </div>
                 <% } %>
                 <% if (hata) { %>

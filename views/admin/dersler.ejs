@@ -61,7 +61,7 @@
                         <a href="/admin/bolumler/<%= b.id %>/duzenle" class="btn btn-sm btn-outline-secondary">Düzenle</a>
                         <% if (b.dersler.length === 0 && b.ogrenciSayisi === 0) { %>
                             <form action="/admin/bolumler/<%= b.id %>/sil" method="POST" class="d-inline"
-                                  onsubmit="return confirm('Bu bölüm silinsin mi?')">
+                                  data-onay="Bu bölüm silinsin mi?">
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
                             </form>
@@ -88,7 +88,7 @@
                                         <% if (d.notSayisi === 0 && d.soruSayisi === 0) { %>
                                             <!-- Boş ders: küçük onay kutusuyla hemen silinir -->
                                             <form action="/admin/dersler/<%= d.id %>/sil" method="POST" class="d-inline"
-                                                  onsubmit="return confirm('Bu ders silinsin mi?')">
+                                                  data-onay="Bu ders silinsin mi?">
                                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                                 <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
                                             </form>

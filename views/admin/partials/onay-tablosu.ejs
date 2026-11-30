@@ -31,8 +31,12 @@
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                 <button type="submit" class="btn btn-sm btn-success">Onayla</button>
                             </form>
-                            <form action="/admin/notlar/<%= n.id %>/reddet" method="POST" class="d-inline">
+                            <!-- data-sebep-iste: göndermeden önce sebep penceresi açılır (public/js/sinaps.js) -->
+                            <form action="/admin/notlar/<%= n.id %>/reddet" method="POST" class="d-inline"
+                                  data-sebep-iste="&quot;<%= n.baslik %>&quot; reddedilsin mi?">
                                 <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                <input type="hidden" name="sebep" value="">
+                                <input type="hidden" name="aciklama" value="">
                                 <button type="submit" class="btn btn-sm btn-outline-danger">Reddet</button>
                             </form>
                         </td>

@@ -251,7 +251,12 @@ const notlariEkle = async () => {
     console.log("Örnek notlar eklendi.");
 };
 
+// Örnek veriler SADECE veritabanı sıfırdan kurulurken (hiç kullanıcı yokken) eklenir.
+// Eskiden her tablo "boşsam doldur" diye ayrı bakıyordu: admin bütün soruları silince
+// örnek sorular geri geliyordu (hem de silinmiş derslere bağlı olarak).
 const baslangicVerisiEkle = async () => {
+    if ((await Kullanici.count()) > 0) return;
+
     await bolumVeDersleriEkle();
     await kullanicilariEkle();
     await sorulariEkle();

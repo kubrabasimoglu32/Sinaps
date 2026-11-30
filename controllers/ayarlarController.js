@@ -1,7 +1,11 @@
 const bcrypt = require("bcryptjs");
 const fs = require("fs");
 const path = require("path");
-const { Kullanici, Bolum } = require("../models/iliskiler");
+const { Op } = require("sequelize");
+const { Kullanici, Bolum, Soru, Cevap, Not, Indirme, PuanHareketi, Duyuru, Afis } = require("../models/iliskiler");
+const { sequelize } = require("../config/database");
+const { notDosyasiSil } = require("../helpers/notDosyasi");
+const { CEREZ_ADI } = require("../middleware/hatirla");
 const { SINIFLAR } = require("../helpers/sinif");
 
 const MESAJLAR = {
@@ -17,7 +21,9 @@ const MESAJLAR = {
     fotoYok:        { tur: "danger",  metin: "Önce bir fotoğraf seç." },
     fotoTur:        { tur: "danger",  metin: "Sadece JPG veya PNG yükleyebilirsin." },
     fotoBoyut:      { tur: "danger",  metin: "Fotoğraf en fazla 2 MB olabilir." },
-    fotoHata:       { tur: "danger",  metin: "Fotoğraf yüklenemedi, tekrar dene." }
+    fotoHata:       { tur: "danger",  metin: "Fotoğraf yüklenemedi, tekrar dene." },
+    hesapSifre:     { tur: "danger",  metin: "Hesabını silmek için şifreni doğru yazmalısın." },
+    hesapKurucu:    { tur: "danger",  metin: "Kurucu hesabı silinemez, yoksa site sahipsiz kalır." }
 };
 
 const geriDon = (res, durum) => res.redirect(`/profil/ayarlar?durum=${durum}`);
@@ -40,7 +46,8 @@ exports.sayfa = async (req, res, next) => {
                 email: ben.email,
                 bolumId: ben.bolumId,
                 sinif: ben.sinif,
-                profilFoto: ben.profilFoto || null
+                profilFoto: ben.profilFoto || null,
+                kurucu: !!ben.kurucu
             },
             bolumler: await Bolum.findAll({ order: [["ad", "ASC"]], raw: true }),
             siniflar: SINIFLAR,
@@ -118,6 +125,58 @@ exports.fotoKaldir = async (req, res, next) => {
         ben.profilFoto = null;
         await ben.save();
         geriDon(res, "fotoKaldirildi");
+    } catch (err) {
+        next(err);
+    }
+};
+
+// ===== HESABI SİL: POST /profil/ayarlar/hesap-sil =====
+// Şifre doğrulanır. Kişinin soruları, cevapları, notları (dosyalarıyla), puan geçmişi, indirme kayıtları
+// ve profil fotoğrafı silinir. Yazdığı duyurular ve afişler kalır ("Silinmiş kullanıcı" görünür).
+exports.hesapSil = async (req, res, next) => {
+    try {
+        const ben = await Kullanici.findByPk(req.session.kullanici.id);
+        if (!ben) return res.redirect("/");
+
+        if (ben.kurucu) return geriDon(res, "hesapKurucu");
+        if (!(await bcrypt.compare(req.body.sifre || "", ben.sifre))) return geriDon(res, "hesapSifre");
+
+        const notlar = await Not.findAll({ where: { kullaniciId: ben.id }, attributes: ["id", "dosya"], raw: true });
+        const notIdleri = notlar.map(n => n.id);
+        const soruIdleri = (await Soru.findAll({ where: { kullaniciId: ben.id }, attributes: ["id"], raw: true })).map(s => s.id);
+        const cevapIdleri = (await Cevap.findAll({ where: { kullaniciId: ben.id }, attributes: ["id"], raw: true })).map(c => c.id);
+
+        // Hepsi tek transaction içinde: bir adım başarısız olursa hiçbir şey silinmez
+        await sequelize.transaction(async (t) => {
+            const islem = { transaction: t };
+
+            // Başkalarının sorularında "en iyi cevap" olarak seçilmiş cevapları varsa seçim kalkar
+            if (cevapIdleri.length) {
+                await Soru.update({ enIyiCevapId: null }, { where: { enIyiCevapId: cevapIdleri }, ...islem });
+            }
+            // İndirme kayıtları: kendi indirdikleri ve başkalarının onun notlarını indirmesi
+            await Indirme.destroy({ where: { [Op.or]: [{ kullaniciId: ben.id }, ...(notIdleri.length ? [{ notId: notIdleri }] : [])] }, ...islem });
+            await Not.destroy({ where: { kullaniciId: ben.id }, ...islem });
+            // Cevaplar: kendi yazdıkları ve onun sorularına yazılanlar (soru silinince onlar da gider)
+            await Cevap.destroy({ where: { [Op.or]: [{ kullaniciId: ben.id }, ...(soruIdleri.length ? [{ soruId: soruIdleri }] : [])] }, ...islem });
+            await Soru.destroy({ where: { kullaniciId: ben.id }, ...islem });
+            await PuanHareketi.destroy({ where: { kullaniciId: ben.id }, ...islem });
+            // Duyuru ve afişler kalır, yazar bilgisi boşalır
+            await Duyuru.update({ kullaniciId: null }, { where: { kullaniciId: ben.id }, ...islem });
+            await Afis.update({ kullaniciId: null }, { where: { kullaniciId: ben.id }, ...islem });
+            await ben.destroy(islem);
+        });
+
+        // Veritabanından silindikten sonra dosyalar
+        await Promise.all(notlar.map(n => notDosyasiSil(n.dosya)));
+        dosyaSil(ben.profilFoto);
+
+        // Oturum ve çerezler temizlenir
+        req.session.destroy(() => {
+            res.clearCookie("connect.sid");
+            res.clearCookie(CEREZ_ADI);
+            res.redirect("/");
+        });
     } catch (err) {
         next(err);
     }

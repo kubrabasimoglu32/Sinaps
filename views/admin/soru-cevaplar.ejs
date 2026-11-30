@@ -8,7 +8,7 @@
 
         <!-- Soru -->
         <div class="sinaps-kart mb-4">
-            <div class="ders-etiketi"><%= soru.ders.ad %></div>
+            <div class="ders-etiketi"><%= soru.ders ? soru.ders.ad : "Silinmiş ders" %></div>
             <h5 class="mb-1"><%= soru.baslik %></h5>
             <span class="soluk"><%= soru.soran %> · <%= soru.tarih %></span>
             <p class="mt-2 mb-0"><%= soru.icerik %></p>
@@ -30,7 +30,7 @@
                         <p class="mt-2 mb-0"><%= c.icerik %></p>
                     </div>
                     <form action="/admin/cevaplar/<%= c.id %>/sil" method="POST" class="m-0"
-                          onsubmit="return confirm('Bu cevap silinsin mi?')">
+                          data-onay="Bu cevap silinsin mi?">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
                     </form>

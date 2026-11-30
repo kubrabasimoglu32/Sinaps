@@ -1,6 +1,7 @@
 const express = require("express");
 const path = require("path");
 const session = require("express-session");
+const cookieParser = require("cookie-parser");
 const { baglantiTest } = require("./config/database");
 baglantiTest();
 const { sequelize } = require("./config/database");
@@ -22,13 +23,24 @@ app.set("view engine", "ejs");
 app.use("/static", express.static(path.join(__dirname, "public")));
 app.use(express.urlencoded({ extended: true }));
 
-// ===== 2. OTURUM (SESSION) =====
+// ===== 2. OTURUM (SESSION) VE ÇEREZLER =====
+// Gizli anahtar .env dosyasında (kodda açıkça yazmıyoruz, GitHub'a gitmiyor)
+const GIZLI_ANAHTAR = process.env.OTURUM_ANAHTARI;
+if (!GIZLI_ANAHTAR) console.warn("UYARI: .env dosyasında OTURUM_ANAHTARI yok!");
+
+// cookie-parser: çerezleri okur; aynı anahtarla imzalı çerezleri doğrular ("beni hatırla" için)
+app.use(cookieParser(GIZLI_ANAHTAR));
+
 app.use(session({
-    secret: "sinaps-gizli-anahtar-degistir",
+    secret: GIZLI_ANAHTAR,
     resave: false,
     saveUninitialized: false,
-    cookie: { maxAge: 1000 * 60 * 60 * 24 } // 1 gün
+    cookie: { httpOnly: true, sameSite: "lax" }   // süre yok: tarayıcı kapanınca biter ("beni hatırla" yoksa)
 }));
+
+// "Beni hatırla" çerezi varsa ve oturum yoksa oturumu yeniden aç
+const { hatirlaMiddleware } = require("./middleware/hatirla");
+app.use(hatirlaMiddleware);
 
 // ===== 3. ZİYARETÇİ SAYACI VE ÇEVRİMİÇİ =====
 const { sayacMiddleware } = require("./middleware/sayac");

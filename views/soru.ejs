@@ -4,13 +4,17 @@
 <section class="sayfa-baslik">
     <div class="container">
         <nav class="breadcrumb">
-            <a href="/">Ana Sayfa</a>&nbsp;›&nbsp;<a href="/sorular">Soru-Cevap</a>&nbsp;›&nbsp;<%= ders.ad %>
+            <a href="/">Ana Sayfa</a>&nbsp;›&nbsp;<a href="/sorular">Soru-Cevap</a>&nbsp;›&nbsp;<%= ders ? ders.ad : "Silinmiş ders" %>
         </nav>
         <h2 class="mb-0"><%= soru.baslik %></h2>
     </div>
 </section>
 
 <main class="container py-5">
+    <% if (mesaj) { %>
+        <div class="alert alert-<%= mesaj.tur %> py-2"><%= mesaj.metin %></div>
+    <% } %>
+
     <div class="row g-4">
 
         <!-- ===== SOL: SORU, CEVAPLAR, FORM ===== -->
@@ -22,6 +26,13 @@
                     <div class="avatar kucuk"><%= soran.ad.charAt(0) %></div>
                     <strong style="color: var(--lacivert);"><%= soran.ad %></strong>
                     <span class="soluk">· <%= soran.seviye %> · <%= soru.tarih %></span>
+                    <% if (soruSilinebilir) { %>
+                        <form action="/soru/<%= soru.slug %>/sil" method="POST" class="ms-auto m-0"
+                              data-onay="Sorun silinsin mi? Soru sorarak kazandığın 1 puan geri alınır.">
+                            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                            <button type="submit" class="btn btn-sm btn-link text-danger p-0">Soruyu sil</button>
+                        </form>
+                    <% } %>
                 </div>
                 <% soru.icerik.split("\n").forEach(p => { %><p class="mb-1"><%= p %></p><% }) %>
             </div>
@@ -43,14 +54,23 @@
                             <span class="soluk">· <%= cevap.kisi.seviye %></span>
                         </div>
 
-                        <% if (enIyiMi) { %>
-                            <span class="en-iyi-etiket"><i class="bi bi-check-lg"></i> En iyi cevap</span>
-                        <% } else if (soranBenim && cevap.yazan !== soru.soran) { %>
-                            <form action="/soru/<%= soru.slug %>/en-iyi/<%= cevap.id %>" method="POST" class="m-0">
-                                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-                                <button type="submit" class="btn btn-sm btn-outline-success">En iyi seç</button>
-                            </form>
-                        <% } %>
+                        <div class="d-flex align-items-center gap-2">
+                            <% if (enIyiMi) { %>
+                                <span class="en-iyi-etiket"><i class="bi bi-check-lg"></i> En iyi cevap</span>
+                            <% } else if (soranBenim && cevap.yazan !== soru.soran) { %>
+                                <form action="/soru/<%= soru.slug %>/en-iyi/<%= cevap.id %>" method="POST" class="m-0">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <button type="submit" class="btn btn-sm btn-outline-success">En iyi seç</button>
+                                </form>
+                            <% } %>
+                            <% if (cevap.benimMi) { %>
+                                <form action="/cevap/<%= cevap.id %>/sil" method="POST" class="m-0"
+                                      data-onay="Cevabın silinsin mi? Bu cevaptan kazandığın puan geri alınır.">
+                                    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                                    <button type="submit" class="btn btn-sm btn-link text-danger p-0">Sil</button>
+                                </form>
+                            <% } %>
+                        </div>
                     </div>
                     <% cevap.icerik.split("\n").forEach(p => { %><p class="mb-1"><%= p %></p><% }) %>
                 </div>
@@ -79,7 +99,11 @@
         <div class="col-lg-4">
             <div class="sinaps-kart mb-3">
                 <h6>Ders</h6>
-                <a href="/ders/<%= ders.slug %>"><%= ders.ad %></a>
+                <% if (ders) { %>
+                    <a href="/ders/<%= ders.slug %>"><%= ders.ad %></a>
+                <% } else { %>
+                    <span class="soluk">Bu sorunun dersi silinmiş</span>
+                <% } %>
                 <div class="soluk"><%= dersNotSayisi %> not · <%= dersSoruSayisi %> soru</div>
             </div>
             <div class="sinaps-kart turuncu-serit">

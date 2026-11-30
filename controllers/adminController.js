@@ -16,6 +16,9 @@ const bekleyenNotBul = (id) => Not.findOne({
     include: [{ model: Kullanici, as: "yukleyenKisi", attributes: ["ad"] }]
 });
 
+// Reddetme sebepleri (public/js/sinaps.js'teki listeyle aynı; başka bir değer "Diğer" sayılır)
+const RED_SEBEPLERI = ["Okunaksız", "Derse uygun değil", "Kopya içerik", "Eksik ya da yetersiz", "Diğer"];
+
 // İşlemden sonra kullanıcıyı geldiği sayfaya geri gönderir
 const geriDon = (req, res) => res.redirect(req.get("Referer") || "/admin/notlar");
 
@@ -73,12 +76,18 @@ exports.notReddet = async (req, res, next) => {
 
         const yukleyenAd = not.yukleyenKisi ? not.yukleyenKisi.ad : null;
         const baslik = not.baslik;
+
+        // Sebep öğrencinin puan geçmişinde görünür: "Notun reddedildi: X — Sebep: Okunaksız (açıklama)"
+        const sebep = RED_SEBEPLERI.includes(req.body.sebep) ? req.body.sebep : "Diğer";
+        const aciklama = (req.body.aciklama || "").trim().slice(0, 120);
+        const sebepMetni = `Sebep: ${sebep}${aciklama ? ` (${aciklama})` : ""}`;
         const dosya = not.dosya;
         await not.destroy();
         await notDosyasiSil(dosya);   // reddedilen notun dosyası diskte boşuna kalmasın
 
         // Ceza: yükleyenden -5 puan (puan sıfırın altına düşmez)
-        if (yukleyenAd) await puanVer(yukleyenAd, -5, `Notun reddedildi: ${baslik}`);
+        // puan_hareketleri.aciklama en fazla 200 karakter
+        if (yukleyenAd) await puanVer(yukleyenAd, -5, `Notun reddedildi: ${baslik} — ${sebepMetni}`.slice(0, 200));
         geriDon(req, res);
     } catch (err) {
         next(err);

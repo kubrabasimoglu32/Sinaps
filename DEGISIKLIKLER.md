@@ -203,6 +203,70 @@ Ziyaretçi yükleme sayfasına giremiyor, CSRF'siz dosya gönderemiyor. PDF (say
   - İndirme hakkı hesaplandığı için: o dersten not indirenler harcadıkları hakkı geri alıyor, notu onaylanmış yükleyenler o notlardan kazandıkları +3 hakkı kaybediyor.
 - Test: Not yükle → onayla → başka öğrenci indirsin → dersi sil. Adsız ve küçük harfle yazılmış ad reddedildi, doğru adla silindi. Ders, notları, soruları 404; dosya diskten silindi; indiren öğrencinin hakkı 4/5 → 5/5; yükleyenin hakkı 11 → 8, puanı aynı. Diğer bütün sayfalar 200. Moderatör onay sayfasına giremiyor (403). Boş ders doğrudan siliniyor.
 
+## 13. "Bu ayın liderleri" başlığı düzeltildi
+- Ana sayfadaki liste kullanıcıları **toplam** puana göre sıralıyordu, yani "bu ayın" değil "tüm zamanların" liderleriydi.
+- `views/index.ejs`: Başlık "Liderler" oldu. Hesap aynı kaldı (toplam puana göre ilk 5).
+- Gerçek aylık sıralama (puan geçmişinden bu ay kazanılan puanlar) ileride yapılabilir.
+
+## 14. Uyarılar, onay pencereleri, beni hatırla, silme işlemleri ve küçük düzeltmeler
+Yeni paket: **`cookie-parser`** (imzalı çerezleri okumak için).
+
+### Uyarılar (`public/js/sinaps.js`, `views/partials/head.ejs`)
+- Yeni ortak JavaScript dosyası, `head.ejs` içinde `defer` ile bütün sayfalara ekleniyor (sayfa okunduktan sonra çalışır).
+- Her uyarıya ✕ düğmesi ekleniyor. Yeşil uyarılar 4, kırmızılar 8 saniye sonra kayboluyor.
+- **Eski uyarının tekrar çıkması sorunu:** Mesaj adresteydi (`?durum=sifre`), tarayıcı adresi hatırladığı için tekrar açılınca aynı mesaj geliyordu. Mesaj gösterildikten sonra `history.replaceState` ile `durum` adresten siliniyor.
+
+### Onay pencereleri
+- Tarayıcının kendi `confirm()` kutusu (sayfanın üstünde çıkıyordu) 7 yerden kaldırıldı. Yerine formlarda `data-onay="..."` var; `sinaps.js` ortada açılan Bootstrap penceresi gösteriyor ("Vazgeç" / "Evet, sil").
+- Pencereye yazılan metin `textContent` ile ekleniyor (HTML olarak değil): XSS önlemi.
+- Bootstrap'in JavaScript'i yüklenemezse eski `confirm()`'e geri dönüyor, yani onay hiçbir zaman atlanmıyor.
+
+### Beni hatırla (`middleware/hatirla.js`, `index.js`, `authController.js`, `giris.ejs`, `.env`)
+- Derste gösterilen çerez yöntemi. Giriş formunda "Beni hatırla" işaretliyse 30 gün geçerli `beniHatirla` çerezi (içinde kullanıcı numarası).
+- `hatirlaMiddleware`: Oturum yoksa ama çerez varsa kullanıcıyı veritabanından bulup oturumu yeniden açıyor. Sunucu yeniden başlasa bile giriş yapılmış kalıyor.
+- Güvenlik: `signed` (gizli anahtarla imzalı; içindeki numara değiştirilirse imza tutmaz, reddedilir), `httpOnly` (JavaScript okuyamaz), `sameSite: "lax"`.
+- İşaretlenmezse oturum çerezinin süresi yok: tarayıcı kapanınca oturum biter (eskiden herkes için 1 gündü).
+- Gizli anahtar kodun içinden `.env` dosyasına taşındı (`OTURUM_ANAHTARI`, rastgele 64 karakter). Hem oturumu hem çerezleri imzalıyor.
+
+### Çıkış
+- Sunucudaki oturumun yanında tarayıcıdaki `connect.sid` ve `beniHatirla` çerezleri de siliniyor (`res.clearCookie`).
+
+### CSRF kontrolü
+- Değişiklik gerekmedi: 19 sayfadaki bütün POST formlarında `_csrf` var, `csrfKoruma` bütün POST isteklerini kontrol ediyor. GET istekleri veri değiştirmiyor. Yeni eklenen formlara da eklendi.
+
+### Soru-cevap (`soruController.js`, `routes/soru.js`, `soru.ejs`)
+- Soru sorunca "+1 puan kazandın", cevap yazınca "Cevabın gönderildi. +5 puan" (kendi sorusuna "Cevabın gönderildi") mesajı.
+- **Kendi cevabını silme** (`POST /cevap/:id/sil`): +5 puan geri alınıyor (yoksa yazıp silerek sonsuz puan toplanabilirdi). En iyi cevap seçilmişse seçim kalkıyor, 15 puan da geri alınıyor.
+- **Kendi sorusunu silme** (`POST /soru/:slug/sil`): Sadece başkalarının cevabı yoksa. +1 puan geri alınıyor.
+- Sadece sahibi silebiliyor; başkası denerse 403.
+- **Düzeltilen hata:** Sayfa `soru.soran` kullanıyordu ama controller göndermiyordu. Kendi sorusunda "+5 puan" yazısı ve kendi cevabında "En iyi seç" düğmesi yanlışlıkla görünüyordu.
+
+### Notun reddedilme sebebi (`onay-tablosu.ejs`, `adminController.js`)
+- Reddet'e basınca pencere açılıyor: sebep (Okunaksız, Derse uygun değil, Kopya içerik, Eksik ya da yetersiz, Diğer) ve isteğe bağlı açıklama.
+- Öğrenci puan geçmişinde görüyor: "Notun reddedildi: X — Sebep: Okunaksız (Fotoğraflar bulanık)". Listede olmayan sebep "Diğer" sayılıyor.
+
+### Admin/moderatörün notu (`notController.js`, `not-yukle.ejs`)
+- Onaya gitmiyor, doğrudan yayına giriyor. Normal öğrenci gibi +20 puan (+3 hak kendiliğinden hesaplanıyor). "Notun yayında" mesajı ve notun bağlantısı.
+
+### Hesabı sil (`ayarlarController.js`, `routes/profil.js`, `ayarlar.ejs`)
+- Ayarlar'da kırmızı bölüm, şifre ve onay penceresi.
+- Tek transaction içinde siliniyor: indirme kayıtları, notlar, cevaplar (kendi yazdıkları ve kendi sorularına yazılanlar), sorular, puan geçmişi, kullanıcı. Başkalarının sorusunda en iyi cevap seçilmiş cevabı varsa seçim kalkıyor. Duyuru ve afişler kalıyor (yazar boşalıyor).
+- Sonra not dosyaları ve profil fotoğrafı diskten siliniyor, oturum ve çerezler temizleniyor.
+- Kurucu kendi hesabını silemiyor (bölüm görünmüyor, adres elle denense de engelleniyor).
+
+### "Diyalog" ve "node-notifier"
+- Kod değişikliği yok. `node-notifier` bildirimi sunucunun çalıştığı bilgisayarın masaüstünde gösteriyor, site kullanıcılarına değil. Site içi uyarılar ve onay pencereleri yukarıda yapıldı.
+
+### Test edilenler
+Script yükleniyor, `confirm()` kalmadı. Beni hatırla: çerez oluşuyor, `httpOnly`; işaretsizde çerez yok ve oturum çerezi süresiz; oturum olmadan çerezle giriş; numarası değiştirilmiş ve imzasız çerez reddediliyor; çıkışta çerez siliniyor. Soru/cevap mesajları; başkası cevapladıysa soru silinemiyor; başkasının cevabı silinemiyor (403); en iyi seçilmiş cevap silinince 20 puan geri alındı; kendi sorusu silindi. Reddetme sebebi puan geçmişinde. Admin notu doğrudan yayında, +20. Hesap silme: kurucu silemiyor, yanlış şifre reddediliyor, silinince oturum kapandı, profil 404, tekrar giriş yapılamıyor, not dosyası silindi; diğer bütün sayfalar 200.
+
+## 15. Silinen sorular geri geliyordu (seed düzeltmesi)
+- **Hata:** Admin içinde soru olan dersleri silince bütün sorular gitti. Sunucu yeniden başlayınca `seed.js` "sorular tablosu boş" diye örnek soruları geri ekledi. Bu sorular silinmiş derslere bağlı olduğu için ana sayfa `soru.ders.ad` okurken çöktü.
+- `models/seed.js`: Örnek veriler artık **sadece hiç kullanıcı yokken** (veritabanı sıfırdan kurulurken) ekleniyor. Admin bir şeyi silince kendiliğinden geri gelmiyor.
+- Dersi olmayan soru için koruma (sorular derslere sadece kodda bağlı, ders silinince veritabanı onları otomatik silmiyor): `index.ejs`, `sorular.ejs`, `soru.ejs`, `admin/sorular.ejs`, `admin/soru-cevaplar.ejs` "Silinmiş ders" yazıyor, çökmüyor.
+- Veritabanındaki hatalı kayıtlar Workbench'te SQL ile temizlendi (dersi olmayan soruların cevapları, sonra sorular; `id > 0` güvenli güncelleme modu için).
+- Test: Sıfırdan kurulum (6 tablo dolduruldu) → iki dersi sil (sorular 0) → yeniden başlat: örnek veri eklenmedi, sorular 0 kaldı. Dersi olmayan soru elle eklenince ana sayfa, soru listesi, soru sayfası, arama ve admin sayfaları açıldı.
+
 ---
 
 ## Henüz yapılmayanlar

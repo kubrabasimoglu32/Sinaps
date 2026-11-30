@@ -22,14 +22,14 @@
                                     <%= s.baslik %>
                                     <% if (s.enIyiCevapId) { %><span class="en-iyi-etiket ms-1">Çözüldü</span><% } %>
                                 </td>
-                                <td><%= s.ders.ad %></td>
+                                <td><%= s.ders ? s.ders.ad : "Silinmiş ders" %></td>
                                 <td><%= s.soran %></td>
                                 <td><%= s.cevapSayisi %></td>
                                 <td class="text-end text-nowrap">
                                     <a href="/soru/<%= s.slug %>" class="btn btn-sm btn-outline-primary" target="_blank">Gör</a>
                                     <a href="/admin/sorular/<%= s.id %>" class="btn btn-sm btn-outline-secondary">Cevaplar</a>
                                     <form action="/admin/sorular/<%= s.id %>/sil" method="POST" class="d-inline"
-                                          onsubmit="return confirm('Soru ve bütün cevapları silinsin mi?')">
+                                          data-onay="Soru ve bütün cevapları silinsin mi?">
                                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                                         <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
                                     </form>

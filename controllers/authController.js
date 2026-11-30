@@ -1,6 +1,7 @@
 const bcrypt = require("bcryptjs");
 const { Kullanici, Bolum } = require("../models/iliskiler");
 const { SINIFLAR } = require("../helpers/sinif");
+const { CEREZ_ADI, CEREZ_AYARI } = require("../middleware/hatirla");
 
 // Kabul edilen e-posta alan adı
 const OKUL_ALAN_ADI = "gmail.com";
@@ -113,6 +114,13 @@ exports.girisYap = async (req, res) => {
             profilFoto: kisi.profilFoto || null
         };
 
+        // "Beni hatırla" işaretliyse 30 gün geçerli imzalı çerez; değilse eski çerez varsa silinir
+        if (req.body.hatirla === "1") {
+            res.cookie(CEREZ_ADI, String(kisi.id), CEREZ_AYARI);
+        } else {
+            res.clearCookie(CEREZ_ADI);
+        }
+
         const donus = req.session.donus || "/";
         delete req.session.donus;
         res.redirect(donus);
@@ -127,8 +135,11 @@ exports.girisYap = async (req, res) => {
 };
 
 // POST /cikis
+// Sunucudaki oturum silinir; tarayıcıdaki oturum çerezi ve "beni hatırla" çerezi de temizlenir
 exports.cikis = (req, res) => {
     req.session.destroy(() => {
+        res.clearCookie("connect.sid");
+        res.clearCookie(CEREZ_ADI);
         res.redirect("/");
     });
 };

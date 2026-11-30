@@ -18,9 +18,13 @@
                         <label class="form-label">E-posta</label>
                         <input type="email" name="email" class="form-control" value="<%= eski.email || '' %>" required>
                     </div>
-                    <div class="mb-4">
+                    <div class="mb-3">
                         <label class="form-label">Şifre</label>
                         <input type="password" name="sifre" class="form-control" required>
+                    </div>
+                    <div class="form-check mb-4">
+                        <input class="form-check-input" type="checkbox" name="hatirla" value="1" id="hatirla">
+                        <label class="form-check-label" for="hatirla">Beni hatırla <span class="soluk">(30 gün)</span></label>
                     </div>
                     <button type="submit" class="btn btn-turuncu w-100">Giriş yap</button>
                 </form>

@@ -36,7 +36,7 @@
                                 <a href="/admin/galeri/<%= a.id %>/duzenle" class="btn btn-sm btn-outline-secondary">Düzenle</a>
                                 <% if (kullanici.rol === "admin") { %>
                                     <form action="/admin/galeri/<%= a.id %>/sil?_csrf=<%= csrfToken %>" method="POST" class="d-inline"
-                                          onsubmit="return confirm('Bu afiş silinsin mi?')">
+                                          data-onay="Bu afiş silinsin mi?">
                                         <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
                                     </form>
                                 <% } %>

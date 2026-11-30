@@ -32,7 +32,7 @@
 
                 <% if (ben.profilFoto) { %>
                     <form action="/profil/ayarlar/foto/kaldir" method="POST" class="mt-2"
-                          onsubmit="return confirm('Profil fotoğrafın kaldırılsın mı?')">
+                          data-onay="Profil fotoğrafın kaldırılsın mı?" data-onay-dugmesi="Evet, kaldır">
                         <input type="hidden" name="_csrf" value="<%= csrfToken %>">
                         <button type="submit" class="btn btn-link text-danger btn-sm p-0">Fotoğrafı kaldır</button>
                     </form>
@@ -91,6 +91,26 @@
                     <button type="submit" class="btn btn-turuncu">Şifreyi değiştir</button>
                 </form>
             </div>
+
+            <!-- HESABI SİL -->
+            <% if (!ben.kurucu) { %>
+                <div class="sinaps-kart mt-4" style="border-top-color: #dc3545;">
+                    <h5 class="mb-2 text-danger">Hesabı sil</h5>
+                    <p class="soluk mb-3">
+                        Bu işlem geri alınamaz. Soruların, cevapların, notların ve puan geçmişin silinir.
+                    </p>
+                    <form action="/profil/ayarlar/hesap-sil" method="POST"
+                          data-onay="Hesabın ve bütün katkıların kalıcı olarak silinecek. Emin misin?"
+                          data-onay-dugmesi="Evet, hesabımı sil">
+                        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                        <div class="mb-3">
+                            <label class="form-label">Onaylamak için şifreni yaz</label>
+                            <input type="password" name="sifre" class="form-control" autocomplete="current-password" required>
+                        </div>
+                        <button type="submit" class="btn btn-outline-danger">Hesabımı sil</button>
+                    </form>
+                </div>
+            <% } %>
         </div>
     </div>
 </main>

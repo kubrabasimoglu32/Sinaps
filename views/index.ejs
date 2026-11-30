@@ -78,9 +78,9 @@
                 <% }) %>
             </div>
 
-            <!-- ===== 5. BU AYIN LİDERLERİ (sağ, dar) ===== -->
+            <!-- ===== 5. LİDERLER: toplam puana göre ilk 5 (sağ, dar) ===== -->
             <div class="col-lg-4">
-                <h4 class="mb-3">Bu ayın liderleri</h4>
+                <h4 class="mb-3">Liderler</h4>
                 <div class="sinaps-kart turuncu-serit">
                     <% liderler.forEach((kisi, sira) => { %>
                         <div class="d-flex justify-content-between py-1 <%= sira >= 3 ? 'soluk' : '' %>">
@@ -114,7 +114,7 @@
                 <% sorular.forEach(soru => { %>
                     <div class="sinaps-kart mb-3">
                         <h6 class="mb-1"><a href="/soru/<%= soru.slug %>"><%= soru.baslik %></a></h6>
-                        <span class="soluk"><%= soru.ders.ad %> · <%= soru.cevapSayisi %> cevap</span>
+                        <span class="soluk"><%= soru.ders ? soru.ders.ad : "Silinmiş ders" %> · <%= soru.cevapSayisi %> cevap</span>
                     </div>
                 <% }) %>
             </div>
