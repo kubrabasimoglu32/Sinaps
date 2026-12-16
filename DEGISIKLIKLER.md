@@ -267,6 +267,26 @@ Script yükleniyor, `confirm()` kalmadı. Beni hatırla: çerez oluşuyor, `http
 - Veritabanındaki hatalı kayıtlar Workbench'te SQL ile temizlendi (dersi olmayan soruların cevapları, sonra sorular; `id > 0` güvenli güncelleme modu için).
 - Test: Sıfırdan kurulum (6 tablo dolduruldu) → iki dersi sil (sorular 0) → yeniden başlat: örnek veri eklenmedi, sorular 0 kaldı. Dersi olmayan soru elle eklenince ana sayfa, soru listesi, soru sayfası, arama ve admin sayfaları açıldı.
 
+## 16. Ana sayfadaki "Aramıza katıl" düğmesi
+- `views/index.ejs`: Düğme giriş yapılıp yapılmadığına bakmadan gösteriliyordu. Artık ziyaretçiye "Aramıza katıl", giriş yapmış kişiye "Not yükle" görünüyor (`kullanici` değişkeni `locals.js` ile her sayfada var).
+
+## 17. Ziyaretçi sayacı: IP'ye göre ve veritabanında
+- **Eski hali:** Oturuma göre sayıyordu (gizli sekme, başka tarayıcı ya da çerez silme yeni ziyaretçi sayılıyordu) ve sayılar bellekteydi (sunucu her yeniden başladığında "Toplam" sıfırlanıyordu).
+- `models/Ziyaret.js` (yeni, `ziyaretler`): Her IP için **günde bir satır** (`ipOzeti`, `gun`). IP + gün çifti `unique`.
+  - **Bugün** = bugünün satır sayısı (bugün gelen farklı IP).
+  - **Toplam** = `COUNT(DISTINCT ipOzeti)` (şimdiye kadar gelen farklı IP).
+  - **Son 7 gün** = günlere göre satır sayısı (`GROUP BY gun`), admin panelindeki grafik.
+- **IP'nin özeti tutuluyor, kendisi değil:** IP adresi KVKK'ya göre kişisel veri. `crypto.createHmac("sha256", OTURUM_ANAHTARI)` ile geri çevrilemeyen 64 karakterlik bir özete çevriliyor. Aynı IP her zaman aynı özeti verdiği için sayma çalışıyor, ama tabloya bakan kimse IP'leri göremiyor. (Not: `OTURUM_ANAHTARI` değişirse özetler de değişir, eski ziyaretçiler yeniden sayılır.)
+- `middleware/sayac.js`:
+  - Sayılar bellekte önbellekte tutuluyor, ilk istekte veritabanından yükleniyor (`hazirla`). Footer her sayfada veritabanına gitmeden gösteriliyor.
+  - Veritabanına sadece bir IP **o gün ilk kez** geldiğinde yazılıyor (`ziyaretiKaydet`, `findOrCreate`). Bugün sayılanlar bellekte bir `Set`'te; gün değişince boşalıyor.
+  - Sayaçta hata olursa site çalışmaya devam ediyor (hata sadece terminale yazılıyor).
+  - Ziyaretçiler için artık oturuma `sayilanGun` yazılmıyor.
+  - Çevrimiçi sayısı (son 5 dakika) değişmedi, bellekte ve oturuma göre.
+- `index.js` değişmedi: Planda sunucu açılışında yükleme vardı, bunun yerine ilk istekte yükleniyor (daha az değişiklik, sonuç aynı).
+- **IP'ye göre saymanın sınırı:** Yerel ağda her cihazın kendi IP'si var, hepsi ayrı sayılıyor. Site internette yayınlandığında aynı yurt/ev ağından girenler tek bir genel IP ile çıktığı için (NAT) tek kişi sayılabilir. Deploy'da Render bir proxy arkasında çalıştığı için `app.set("trust proxy", 1)` gerekecek, yoksa her istek proxy'nin IP'si ile gelir.
+- Test: Bir cihaz ilk giriş 1/1, aynı cihaz 5 sayfa daha gezince 1/1, ikinci ve üçüncü cihaz 2/2 ve 3/3; tabloda IP açık yazmıyor; sunucu yeniden başlayınca sayılar korundu ve aynı cihaz tekrar sayılmadı; dün gelen 2 kişi eklenince (biri bugün de geldi) Bugün 3, Toplam 4.
+
 ---
 
 ## Henüz yapılmayanlar

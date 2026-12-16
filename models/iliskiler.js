@@ -8,6 +8,7 @@ const Duyuru = require("./Duyuru");
 const Afis = require("./Afis");
 const Not = require("./Not");
 const Indirme = require("./Indirme");
+const Ziyaret = require("./Ziyaret");   // ziyaretçi sayacı (başka tabloya bağlı değil)
 
 // Bir bölümün çok dersi olabilir, bir ders bir bölüme aittir
 Bolum.hasMany(Ders, { foreignKey: { name: "bolumId", allowNull: false }, onDelete: "CASCADE" });
@@ -71,4 +72,4 @@ Soru.belongsTo(Cevap, {
     constraints: false
 });
 
-module.exports = { Kullanici, Soru, Cevap, PuanHareketi, Bolum, Ders, Duyuru, Afis, Not, Indirme };
+module.exports = { Kullanici, Soru, Cevap, PuanHareketi, Bolum, Ders, Duyuru, Afis, Not, Indirme, Ziyaret };

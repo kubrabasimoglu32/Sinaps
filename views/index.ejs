@@ -10,7 +10,12 @@
             <p class="lead mb-4">Notunu paylaş, puan kazan, ihtiyacın olan notlara ulaş.</p>
 
             <a href="/bolumler" class="btn btn-turuncu px-4">Notlara göz at</a>
-            <a href="/kayit" class="btn btn-outline-light px-4">Aramıza katıl</a>
+            <!-- Giriş yapmış kişiye "katıl" yerine not yüklemeyi öner -->
+            <% if (kullanici) { %>
+                <a href="/not-yukle" class="btn btn-outline-light px-4"><i class="bi bi-upload"></i> Not yükle</a>
+            <% } else { %>
+                <a href="/kayit" class="btn btn-outline-light px-4">Aramıza katıl</a>
+            <% } %>
 
             <!-- Arama çubuğu -->
             <form action="/ara" method="GET" class="arama-kutusu">
