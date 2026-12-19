@@ -51,6 +51,64 @@
         </div>
     </section>
 
+    <!-- ===== YAKLAŞAN ETKİNLİKLER: Bootstrap Carousel (hazır slider) ===== -->
+    <!-- Galeri'deki tarihi geçmemiş afişler; afiş yoksa bölüm hiç görünmez -->
+    <% if (afisler.length > 0) { %>
+        <section class="py-5">
+            <div class="container">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">Yaklaşan etkinlikler</h4>
+                    <a href="/galeri" class="small">Tüm afişler →</a>
+                </div>
+
+                <div id="etkinlikSlider" class="carousel slide sinaps-kart p-0 overflow-hidden" data-bs-ride="carousel" data-bs-interval="5000">
+                    <!-- Alttaki noktalar -->
+                    <% if (afisler.length > 1) { %>
+                        <div class="carousel-indicators">
+                            <% afisler.forEach((a, i) => { %>
+                                <button type="button" data-bs-target="#etkinlikSlider" data-bs-slide-to="<%= i %>"
+                                        class="<%= i === 0 ? 'active' : '' %>" aria-label="<%= a.baslik %>"></button>
+                            <% }) %>
+                        </div>
+                    <% } %>
+
+                    <div class="carousel-inner">
+                        <% afisler.forEach((a, i) => { %>
+                            <div class="carousel-item <%= i === 0 ? 'active' : '' %>">
+                                <div class="row g-0 align-items-center">
+                                    <div class="col-md-5 slider-afis">
+                                        <img src="<%= a.dosya %>" alt="<%= a.baslik %>">
+                                    </div>
+                                    <div class="col-md-7 p-4 p-lg-5">
+                                        <span class="etiket"><%= a.tur %></span>
+                                        <h3 class="mt-2 mb-2"><%= a.baslik %></h3>
+                                        <p class="soluk mb-3">
+                                            <i class="bi bi-calendar-event"></i>
+                                            <%= new Date(a.tarih).toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric", weekday: "long" }) %>
+                                        </p>
+                                        <% if (a.aciklama) { %><p class="mb-0"><%= a.aciklama %></p><% } %>
+                                    </div>
+                                </div>
+                            </div>
+                        <% }) %>
+                    </div>
+
+                    <!-- Önceki / sonraki okları -->
+                    <% if (afisler.length > 1) { %>
+                        <button class="carousel-control-prev" type="button" data-bs-target="#etkinlikSlider" data-bs-slide="prev">
+                            <span class="carousel-control-prev-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Önceki</span>
+                        </button>
+                        <button class="carousel-control-next" type="button" data-bs-target="#etkinlikSlider" data-bs-slide="next">
+                            <span class="carousel-control-next-icon" aria-hidden="true"></span>
+                            <span class="visually-hidden">Sonraki</span>
+                        </button>
+                    <% } %>
+                </div>
+            </div>
+        </section>
+    <% } %>
+
     <div class="container py-5">
 
         <!-- ===== 3. BÖLÜMLER ===== -->
@@ -89,7 +147,7 @@
                 <div class="sinaps-kart turuncu-serit">
                     <% liderler.forEach((kisi, sira) => { %>
                         <div class="d-flex justify-content-between py-1 <%= sira >= 3 ? 'soluk' : '' %>">
-                            <span><%= sira + 1 %>. <a href="/kullanici/<%= encodeURIComponent(kisi.ad) %>"><%= kisi.ad %></a></span>
+                            <span><%= sira + 1 %>. <a href="/kullanici/<%= kisi.slug %>"><%= kisi.ad %></a></span>
                             <span class="<%= sira < 3 ? 'puan' : '' %>"><%= kisi.puan %> p</span>
                         </div>
                     <% }) %>

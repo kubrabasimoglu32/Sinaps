@@ -357,3 +357,26 @@ img.avatar { object-fit: cover; }
     height: 100%;
     object-fit: contain;
 }
+
+/* ===== Ana sayfa: yaklaşan etkinlikler slider'ı ===== */
+.slider-afis {
+    background: var(--acik-mavi);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 380px;
+}
+.slider-afis img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;   /* afiş kesilmeden sığsın */
+}
+/* Ok ve noktalar açık zemin üzerinde görünsün */
+#etkinlikSlider .carousel-control-prev-icon,
+#etkinlikSlider .carousel-control-next-icon { filter: invert(1) grayscale(1); }
+#etkinlikSlider .carousel-indicators [data-bs-target] { background-color: var(--lacivert); }
+#etkinlikSlider .carousel-control-prev,
+#etkinlikSlider .carousel-control-next { width: 6%; }
+@media (max-width: 767px) {
+    .slider-afis { height: 260px; }
+}

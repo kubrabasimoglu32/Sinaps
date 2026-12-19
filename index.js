@@ -11,6 +11,7 @@ const baslangicVerisiEkle = require("./models/seed");
 
 sequelize.sync()
     .then(() => baslangicVerisiEkle())
+    .then(() => baslangicVerisiEkle.kullaniciSluglari())   // profil adresleri (slug) için
     .then(() => console.log("Tablolar hazır."))
     .catch((err) => console.error("Tablo hatası:", err.message));
     

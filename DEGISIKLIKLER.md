@@ -287,6 +287,36 @@ Script yükleniyor, `confirm()` kalmadı. Beni hatırla: çerez oluşuyor, `http
 - **IP'ye göre saymanın sınırı:** Yerel ağda her cihazın kendi IP'si var, hepsi ayrı sayılıyor. Site internette yayınlandığında aynı yurt/ev ağından girenler tek bir genel IP ile çıktığı için (NAT) tek kişi sayılabilir. Deploy'da Render bir proxy arkasında çalıştığı için `app.set("trust proxy", 1)` gerekecek, yoksa her istek proxy'nin IP'si ile gelir.
 - Test: Bir cihaz ilk giriş 1/1, aynı cihaz 5 sayfa daha gezince 1/1, ikinci ve üçüncü cihaz 2/2 ve 3/3; tabloda IP açık yazmıyor; sunucu yeniden başlayınca sayılar korundu ve aynı cihaz tekrar sayılmadı; dün gelen 2 kişi eklenince (biri bugün de geldi) Bugün 3, Toplam 4.
 
+## 18. Hocanın ders notları: Sequelize hook, SEO uyumlu kullanıcı adresleri, hazır slider, Galeri site haritasında
+Hocanın listesi ve durum: Sequelize hook (eklendi), dinamik site map (vardı), IP'ye göre ziyaretçi sayacı (17. bölümde yapıldı), şu an kaç kişi online (vardı), hazır slider (eklendi), SEO uyumlu linkler users sayfasında (eklendi), XML map (vardı).
+
+### Sequelize hook (`models/Kullanici.js`)
+- **Hook:** Model bir işlem yapmadan önce/sonra kendiliğinden çalışan fonksiyon. Kural modelde tek yerde; hangi controller kaydederse kaydetsin uygulanıyor.
+- `beforeSave` hook'u iki iş yapıyor:
+  1. **Şifre:** `kisi.changed("sifre")` ise bcrypt ile hash'liyor. Controller'lardaki `bcrypt.hash` satırları kaldırıldı (`authController` kayıt, `ayarlarController` şifre değiştirme); artık düz şifreyi verip modelin hash'lemesine güveniyorlar. Rol değiştirme gibi şifreye dokunmayan kayıtlarda tekrar hash'lenmiyor.
+  2. **Slug:** Yeni kullanıcıysa, adı değiştiyse ya da slug'ı yoksa `slugUret` ile üretiyor (kendi slug'ı hariç diğerlerine bakarak, çakışırsa `-2`).
+- **Neden `beforeValidate` değil `beforeSave`?** Var olan kayıt güncellenirken Sequelize hangi alanları yazacağına baştan karar veriyor; `beforeSave`'de değişen alanları listeye ekliyor ama daha önceki `beforeValidate`'de değişenleri eklemiyor. İlk denemede slug bu yüzden kaydedilmedi (testte yakalandı).
+- Not: `save()` hiçbir alan değişmemişse hook'ları çalıştırmadan döner. `bulkCreate` (seed) de tek tek kayıt hook'larını çalıştırmaz; seed'deki şifreler zaten hash'li.
+
+### SEO uyumlu kullanıcı adresleri
+- Eskiden `/kullanici/<ad>`: "Kübra Başımoğlu" → `/kullanici/K%C3%BCbra%20Ba%C5%9F...` gibi okunaksız. Artık `/kullanici/kubra-basimoglu`.
+- `Kullanici` modeline `slug` alanı (`unique`).
+- **Mevcut veritabanı için küçük bir "migration"** (`models/seed.js` → `kullaniciSluglari`, `index.js`'te sunucu açılışında çağrılıyor): `sync()` var olan tabloya sütun eklemediği için sütun yoksa `queryInterface.addColumn` ile ekleniyor, sonra `addIndex` ile benzersiz indeks (bazı veritabanları var olan tabloya UNIQUE sütunu tek adımda eklemiyor). Sonra slug'ı boş olan kullanıcılar dolduruluyor. Planda bu adım Workbench'te elle yapılacaktı; otomatik yapmak daha güvenli olduğu için böyle yapıldı.
+- `routes/profil.js`: `/kullanici/:slug`. `profilController.kullaniciProfili`: slug'a göre buluyor; eski biçimdeki adres (`/kullanici/<ad>`) gelirse yeni adrese **301** (kalıcı) yönlendiriyor, eski bağlantılar bozulmuyor.
+- Bağlantılar slug kullanıyor: ana sayfadaki liderler (`siteController.anasayfa`, `index.ejs`), not sayfasındaki yükleyen (`siteController.notDetay`, `not.ejs`; kullanıcı silinmişse bağlantı yerine düz yazı).
+
+### Hazır slider: Bootstrap Carousel
+- "Hazır" olarak projede zaten yüklü olan **Bootstrap Carousel** kullanıldı, yeni paket yok.
+- Ana sayfada "Yaklaşan etkinlikler": Galeri'deki **tarihi geçmemiş ve resmi olan** afişler, en yakın tarih önce, en fazla 6. 5 saniyede bir kendiliğinden kayıyor; ok ve noktalarla geçilebiliyor. Afiş yoksa bölüm hiç görünmüyor.
+- `siteController.anasayfa` (afişleri getiriyor), `views/index.ejs` ("Nasıl çalışır" bölümünün altında), `public/css/style.css` (afiş kesilmeden sığsın: `object-fit: contain`; mobilde daha kısa).
+- Afişler admin panelinden yönetildiği için slider da kendiliğinden güncelleniyor.
+
+### Site haritasına Galeri
+- `haritaController.js`: Sabit sayfalar listesine `/galeri` eklendi (galeri yapılırken unutulmuştu). Hem `/site-haritasi` hem `sitemap.xml`'de görünüyor.
+
+### Test edilenler
+Eski kodla (slug sütunu olmayan) bir veritabanı oluşturulup yeni kodla açıldı: sütun eklendi, 6 kullanıcının slug'ı doldu, yeniden başlatınca tekrar eklemeye çalışmadı. Sıfırdan kurulumda da slug'lar doldu. Kayıt: "Kübra Başımoğlu" → `kubra-basimoglu`, şifre `$2b$10$` ile hash'li; "kubra basimoglu" → `kubra-basimoglu-2`. Giriş, yanlış şifre, şifre değiştirme (yeni şifre çalışıyor, eski çalışmıyor), rol değiştirdikten sonra giriş hâlâ çalışıyor. Profil 200, eski biçim adres 301, olmayan 404. Liderler ve not yükleyen bağlantıları slug'lı. Slider: resimli afiş yokken görünmüyor; 2 gelecek + 1 geçmiş afiş eklenince 2 slayt, en yakın tarih önce. Site haritası ve sitemap.xml'de Galeri var. Bütün sayfalar 200.
+
 ---
 
 ## Henüz yapılmayanlar

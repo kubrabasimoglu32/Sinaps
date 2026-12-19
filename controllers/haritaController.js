@@ -4,12 +4,12 @@ const { Soru, Bolum, Ders, Duyuru, Not } = require("../models/iliskiler");
 const yayindakiNotlar = (alanlar) => Not.findAll({ where: { durum: "onaylandi" }, attributes: alanlar, raw: true });
 
 // Sabit sayfalar (xml: false olanlar arama motorlarına bildirilmez)
-// Galeri modülü eklenince buraya da eklenecek
 const sabitSayfalar = [
     { ad: "Ana Sayfa",   yol: "/" },
     { ad: "Bölümler",    yol: "/bolumler" },
     { ad: "Duyurular",   yol: "/duyurular" },
     { ad: "Soru-Cevap",  yol: "/sorular" },
+    { ad: "Galeri",      yol: "/galeri" },
     { ad: "Giriş yap",   yol: "/giris", xml: false },
     { ad: "Kayıt ol",    yol: "/kayit", xml: false }
 ];

@@ -88,11 +88,17 @@ exports.benimProfilim = async (req, res, next) => {
     }
 };
 
-// ===== BAŞKASININ PROFİLİ: /kullanici/:ad =====
+// ===== BAŞKASININ PROFİLİ: /kullanici/:slug =====
 exports.kullaniciProfili = async (req, res, next) => {
     try {
-        const kisi = await Kullanici.findOne({ where: { ad: req.params.ad } });
-        if (!kisi) return res.status(404).render("404", { title: "Sayfa bulunamadı" });
+        let kisi = await Kullanici.findOne({ where: { slug: req.params.slug } });
+
+        // Eski biçimdeki adresler (/kullanici/<ad>) çalışmaya devam etsin: yeni adrese kalıcı yönlendir (301)
+        if (!kisi) {
+            const adiyla = await Kullanici.findOne({ where: { ad: req.params.slug } });
+            if (adiyla && adiyla.slug) return res.redirect(301, `/kullanici/${adiyla.slug}`);
+            return res.status(404).render("404", { title: "Sayfa bulunamadı" });
+        }
 
         // Kendi profiline bu adresten geldiyse /profil'e yönlendir
         const oturum = req.session.kullanici;

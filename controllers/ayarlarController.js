@@ -91,7 +91,7 @@ exports.sifreDegistir = async (req, res, next) => {
         if (yeni !== yeniTekrar) return geriDon(res, "sifreUyusmuyor");
         if (await bcrypt.compare(yeni, ben.sifre)) return geriDon(res, "sifreAyni");
 
-        ben.sifre = await bcrypt.hash(yeni, 10);
+        ben.sifre = yeni;   // düz şifre: modeldeki beforeSave hook'u hash'liyor
         await ben.save();
         geriDon(res, "sifre");
     } catch (err) {

@@ -265,4 +265,34 @@ const baslangicVerisiEkle = async () => {
     await notlariEkle();
 };
 
+// =====================================================================
+// GÜNCELLEME: Kullanıcılara slug (SEO uyumlu profil adresi)
+// =====================================================================
+// sync() var olan tabloya sütun eklemez. Tablo slug eklenmeden önce oluştuğu için
+// sütun yoksa burada eklenir (küçük bir "migration"), sonra slug'ı boş olanlar doldurulur.
+const kullaniciSluglari = async () => {
+    const tablo = await Kullanici.sequelize.getQueryInterface().describeTable("kullanicilar");
+    if (!tablo.slug) {
+        const qi = Kullanici.sequelize.getQueryInterface();
+        // İki adımda: önce sütun, sonra "benzersiz" indeksi
+        // (bazı veritabanları var olan tabloya UNIQUE sütunu tek adımda eklemeye izin vermiyor)
+        await qi.addColumn("kullanicilar", "slug", {
+            type: Kullanici.rawAttributes.slug.type,
+            allowNull: true
+        });
+        await qi.addIndex("kullanicilar", ["slug"], { unique: true, name: "kullanicilar_slug_unique" });
+        console.log("kullanicilar tablosuna slug sütunu eklendi.");
+    }
+
+    // Slug'ı olmayanlar: modeldeki beforeValidate hook'u slug'ı üretir.
+    // save() hiçbir alan değişmemişse hook'ları çalıştırmadan döner; bu yüzden ad "değişmiş" işaretlenir.
+    const eksikler = await Kullanici.findAll({ where: { slug: null }, order: [["id", "ASC"]] });
+    for (const kisi of eksikler) {
+        kisi.changed("ad", true);
+        await kisi.save();   // sırayla: aynı adlı iki kişi aynı anda aynı slug'ı almasın
+    }
+    if (eksikler.length) console.log(`${eksikler.length} kullanıcının profil adresi oluşturuldu.`);
+};
+
 module.exports = baslangicVerisiEkle;
+module.exports.kullaniciSluglari = kullaniciSluglari;

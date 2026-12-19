@@ -98,7 +98,11 @@
                 <div class="d-flex align-items-center gap-2">
                     <div class="avatar"><%= yukleyen.ad.charAt(0) %></div>
                     <div>
-                        <a href="/kullanici/<%= encodeURIComponent(yukleyen.ad) %>" class="fw-semibold"><%= yukleyen.ad %></a>
+                        <% if (yukleyen.slug) { %>
+                            <a href="/kullanici/<%= yukleyen.slug %>" class="fw-semibold"><%= yukleyen.ad %></a>
+                        <% } else { %>
+                            <span class="fw-semibold"><%= yukleyen.ad %></span>
+                        <% } %>
                         <span class="soluk"><%= yukleyen.seviye %> · <%= yukleyen.puan %> puan</span>
                     </div>
                 </div>

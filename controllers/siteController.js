@@ -1,4 +1,4 @@
-const { Kullanici, Soru, Bolum, Ders, Duyuru, Not } = require("../models/iliskiler");
+const { Kullanici, Soru, Bolum, Ders, Duyuru, Not, Afis } = require("../models/iliskiler");
 const { ONAYLI, notOzetleri } = require("../helpers/notListesi");
 const { Op } = require("sequelize");
 const { soruOzetleri } = require("../helpers/soruListesi");
@@ -67,13 +67,23 @@ exports.anasayfa = async (req, res, next) => {
 
         // Liderler ve sorular artık veritabanından
         const liderler = await Kullanici.findAll({
-            attributes: ["ad", "puan"],
+            attributes: ["ad", "slug", "puan"],
             order: [["puan", "DESC"]],
             limit: 5
         });
 
+        // Slider: tarihi geçmemiş, resmi olan afişler (en yakın etkinlik önce, en fazla 6)
+        const bugun = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Istanbul" });
+        const yaklasanAfisler = await Afis.findAll({
+            where: { tarih: { [Op.gte]: bugun }, dosya: { [Op.ne]: null } },
+            order: [["tarih", "ASC"]],
+            limit: 6,
+            raw: true
+        });
+
         res.render("index", {
             title: "Ana Sayfa",
+            afisler: yaklasanAfisler,
             bolumler: bolumler.map(b => bolumOzeti(b, dersler, notIdleri)),
             notlar: await notOzetleri(ONAYLI),          // yayındaki notlar, en yeni önce
             liderler: liderler,
@@ -154,9 +164,9 @@ exports.notDetay = async (req, res, next) => {
         const bolum = ders ? await Bolum.findByPk(ders.bolumId, { raw: true }) : null;
 
         // Yükleyen kişi ve seviyesi (veritabanından)
-        const kisi = await Kullanici.findOne({ where: { ad: not.yukleyen }, attributes: ["ad", "puan"] });
+        const kisi = await Kullanici.findOne({ where: { ad: not.yukleyen }, attributes: ["ad", "slug", "puan"] });
         const yukleyen = kisi
-            ? { ad: kisi.ad, puan: kisi.puan, seviye: seviyeBul(kisi.puan) }
+            ? { ad: kisi.ad, slug: kisi.slug, puan: kisi.puan, seviye: seviyeBul(kisi.puan) }
             : { ad: not.yukleyen, puan: 0, seviye: "" };
 
         // Aynı dersin diğer notları (bu not hariç)

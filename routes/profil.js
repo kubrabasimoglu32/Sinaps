@@ -7,7 +7,7 @@ const profilController = require("../controllers/profilController");
 const ayarlarController = require("../controllers/ayarlarController");
 
 router.get("/profil", girisGerekli, profilController.benimProfilim);
-router.get("/kullanici/:ad", profilController.kullaniciProfili);
+router.get("/kullanici/:slug", profilController.kullaniciProfili);   // SEO uyumlu: /kullanici/kubra-basimoglu
 
 router.get("/profil/ayarlar", girisGerekli, ayarlarController.sayfa);
 router.post("/profil/ayarlar/bilgiler", girisGerekli, ayarlarController.bilgiGuncelle);

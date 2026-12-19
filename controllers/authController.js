@@ -60,7 +60,7 @@ exports.kayitOl = async (req, res) => {
         const yeni = await Kullanici.create({
             ad: ad,
             email: email,
-            sifre: await bcrypt.hash(sifre, 10),
+            sifre: sifre,   // düz şifre: modeldeki beforeSave hook'u hash'liyor
             rol: "ogrenci",
             puan: 0,
             bolumId: bolumId,
